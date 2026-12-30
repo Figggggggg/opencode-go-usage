@@ -1,9 +1,9 @@
 {
   "name": "@local/opencode-go-usage",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "type": "module",
-  "description": "Shows OpenCode Go subscription usage and a click-to-open anchored popover with renewal, remaining percentages, amounts, and reset countdowns in the DeepSeek Harness Web GUI.",
+  "description": "Shows remaining OpenCode Go subscription usage across the composer strip, Settings page, and anchored popover, including renewal, used/limit amounts, and reset countdowns, in the DeepSeek Harness Web GUI.",
   "engines": {
     "dsh": "^0.4.0-rc.2"
   },

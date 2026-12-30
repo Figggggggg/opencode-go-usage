@@ -1,19 +1,23 @@
 # OpenCode Go 用量
 
-[OpenCode Go 用量](https://github.com/Figggggggg/opencode-go-usage)是由 OpenCode Go 用量接口驱动的 DeepSeek Harness（DSH）插件。它显示订阅的 **5 小时滚动窗口、每周窗口和每月额度**；点击输入框下方的 **Go 用量** 或设置中的查看按钮，会在点击处上方展开一张非模态摘要浮层，集中显示续费日、剩余比例、已用/额度金额和重置倒计时，不依赖 OpenCode 客户端。
+[OpenCode Go 用量](https://github.com/Figggggggg/opencode-go-usage)是由 OpenCode Go 用量接口驱动的 DeepSeek Harness（DSH）插件。它显示订阅的 **5 小时滚动窗口、每周窗口和每月额度** 的剩余用量：输入框下方的用量条、设置页和点击后展开的摘要浮层统一使用「剩余」口径，显示剩余百分比、按剩余份额填充的进度条和相同的颜色阈值。浮层还集中显示续费日、已用/额度金额和重置倒计时，不依赖 OpenCode 客户端。
 
 ## 版本与兼容范围
 
-- **当前版本：`v1.2.0`**，对应 `package.json` 的 `1.2.0`。[GitHub Release](https://github.com/Figggggggg/opencode-go-usage/releases/tag/v1.2.0) 提供免构建压缩包；标签是 GitHub 发布标识，不带 `v` 才是清单的版本号。
-- **DSH 兼容范围：`^0.4.0-rc.2`**，与 `package.json` 的 `engines.dsh` 一致。验证记录见 [v1.2.0](https://github.com/Figggggggg/opencode-go-usage/releases/tag/v1.2.0)；由于 DSH 按预发布规则匹配 `^`，范围包括 `0.4.0` 的预发布和补丁版本以及 `0.4.x`，以安装时的检查结果为准；不保证未测试的候选、补丁或预发布版本。`0.4.1-alpha.1` 不满足范围；较旧版本或不满足范围的版本需要 DSH 的版本豁免才能加载，但不受支持。主要需求是 DSH **Web GUI** 及其 `conversation.composer.dock`、`settings.section` 插槽。
+- **当前版本：`v1.2.1`**，对应 `package.json` 的 `1.2.1`。[GitHub Release](https://github.com/Figggggggg/opencode-go-usage/releases/tag/v1.2.1) 提供免构建压缩包；标签是 GitHub 发布标识，不带 `v` 才是清单的版本号。
+- **DSH 兼容范围：`^0.4.0-rc.2`**，与 `package.json` 的 `engines.dsh` 一致。验证记录见 [v1.2.1](https://github.com/Figggggggg/opencode-go-usage/releases/tag/v1.2.1)；由于 DSH 按预发布规则匹配 `^`，范围包括 `0.4.0` 的预发布和补丁版本以及 `0.4.x`，以安装时的检查结果为准；不保证未测试的候选、补丁或预发布版本。`0.4.1-alpha.1` 不满足范围；较旧版本或不满足范围的版本需要 DSH 的版本豁免才能加载，但不受支持。主要需求是 DSH **Web GUI** 及其 `conversation.composer.dock`、`settings.section` 插槽。
 - **运行依赖**：无需构建插件，不需要安装插件的第三方 npm 依赖。使用 DSH 自带的 Web 运行时、React 与 `react-dom`（标准共享模块），不调用 DSH 内部模块；仅需能从本地 Host 访问 OpenCode 的 HTTPS 接口。
 
 ## 显示位置与交互
 
-- **消息输入框下方**：紧凑的用量条，显示三个百分比；悬停可查看重置时间，↻ 按钮强制刷新。**点击整条用量条（「Go 用量」文字和三个用量指标）会展开摘要浮层。**
-- **设置 › OpenCode Go**：完整页面，显示各窗口的进度、限流标记、重置时间、上次更新时间、密钥来源和刷新按钮；**点击「查看详情」展开同一张浮层**。
+![输入框下方用量条与设置页都显示剩余用量](docs/usage.png)
+
+- **消息输入框下方**：紧凑的用量条，显示三个窗口的剩余比例（如 `剩余 45%` / `45% left`），进度条按剩余份额填充；悬停可查看重置时间，↻ 按钮强制刷新。**点击整条用量条（「Go 用量」文字和三个用量指标）会展开摘要浮层。**
+- **设置 › OpenCode Go**：完整页面，显示各窗口的剩余比例、按剩余份额填充的进度条、限流标记、重置时间、上次更新时间、密钥来源和刷新按钮；**点击「查看详情」展开同一张浮层**。
 - **浮层**：没有全屏遮罩，也不是系统弹窗。它从触发控件上方展开并与其水平居中对齐；若上方空间不足，会翻到控件下方，并始终夹在视口内。点击浮层外、按 `Esc`、再点一次触发控件或点击右下角电源图标都会关闭；按 `Esc` 或点击电源图标关闭后焦点回到触发控件，点击外部时焦点交给被点击的目标。右下角 ↻ 会强制刷新用量与已加载的详情。右上角齿轮打开 OpenCode Console 的 Go 管理页。
 - **键盘与辅助**：浮层为带可访问名称的非模态 `role="dialog"`，打开后焦点移入浮层；三个进度条有 `progressbar` 语义与当前值；尊重 `prefers-reduced-motion`。
+
+**统一的剩余用量口径**：用量条、设置页和浮层都显示 `剩余 = 100 − 已用`（仅在显示时四舍五入），进度条填充的都是剩余份额；三处使用同一套颜色阈值：剩余 `< 20%` 红色、`< 50%` 橙色，其余绿色。用量条与设置页来自用量接口，Host 保留接口返回的原始精度后再换算为剩余，避免先向下取整造成 1% 偏差；浮层打开后若 Console 金额详情可用，则使用 Console 的已用/额度计算，可能因上游统计精度与用量接口存在细微差异。
 
 两个界面共用一份用量数据。只要有界面挂载，页面可见时约每 60 秒获取一次；页面隐藏时暂停。密钥被拒、无 Go 订阅或无密钥时改为每 5 分钟重试。Host 对成功用量缓存 20 秒并合并并发请求。未配置密钥或尚无可显示的数据时用量条收起，并保留设置页的配置指引；用量请求失败时保留可点击的触发入口和简短错误说明。详情仅在打开浮层时读取，不影响用量百分比的加载。
 
@@ -39,7 +43,7 @@
 
 **数据来源与限制**
 
-- 用量百分比来自 `GET https://opencode.ai/inference/go/v1/usage`；续费摘要、三个窗口的金额和重置时间来自 OpenCode Console 的只读接口 `GET https://opencode.ai/console/api/go/status`，使用同一个在 DSH 中配置的 OpenCode Go API Key。**不再请求账单/发票接口，也不在浮层中显示支付或充值记录**；这些信息请在 OpenCode Console 查看。
+- 用量条与设置页的已用百分比来自 `GET https://opencode.ai/inference/go/v1/usage`（Host 保留原始精度，界面按 `100 − 已用` 换算并四舍五入显示剩余）；续费摘要、三个窗口的金额和重置时间来自 OpenCode Console 的只读接口 `GET https://opencode.ai/console/api/go/status`，使用同一个在 DSH 中配置的 OpenCode Go API Key。**不再请求账单/发票接口，也不在浮层中显示支付或充值记录**；这些信息请在 OpenCode Console 查看。
 - Console 接口不是公开、稳定的版本化契约。本页列出的字段名、单位和含义来自当前公开的 Console 页面脚本与接口行为整理，**尚未用真实付费账户逐字段验收**；OpenCode 更新后，某些账号或受限密钥可能拿不到这些字段，界面会明确提示或回退，用量百分比仍可单独使用。
 - 仅当 `usageUrl` 保持默认 OpenCode 地址时才查询 Console 详情；如果 `usageUrl` 指向自定义网关，浮层会显示不支持读取订阅金额，绝不会把自定义网关的密钥转发给 OpenCode Console。
 - 浮层中的详情失败与用量失败相互隔离：Console 请求失败不会清空已有的用量百分比。失败时会显示本地化错误说明，不展示上游原始错误或密钥。若此前已成功读取详情，刷新失败时会保留上次成功的详情快照并明确显示「更新失败」；不会把新的用量百分比与旧金额混在同一条窗口里，下次成功刷新后再替换。
@@ -48,7 +52,7 @@
 ## 安装（DSH）
 
 1. 先确认 DSH 版本：在终端运行 `dsh --version`。支持范围是 `^0.4.0-rc.2`；发布包的解压目录和仓库中没有需要运行的构建脚本。
-2. 在 GitHub 的 [v1.2.0 Release](https://github.com/Figggggggg/opencode-go-usage/releases/tag/v1.2.0) 下载 `opencode-go-usage-1.2.0.tar.gz`，解压；也可以在 Git 中检出标签后使用源码目录。发布包顶层只有一个 `opencode-go-usage/` 目录。GitHub 自动附带的 Source code 压缩包是另一份产物。
+2. 在 GitHub 的 [v1.2.1 Release](https://github.com/Figggggggg/opencode-go-usage/releases/tag/v1.2.1) 下载 `opencode-go-usage-1.2.1.tar.gz`，解压；也可以在 Git 中检出标签后使用源码目录。发布包顶层只有一个 `opencode-go-usage/` 目录。GitHub 自动附带的 Source code 压缩包是另一份产物。
 3. 在 DSH 的 **Plugins › Add plugin** 中选择解压后的 `opencode-go-usage` 目录。只安装该目录本身，不要选择压缩包或上一层 `Downloads`。如果当前页面提示需要重启或激活，按提示操作，然后确认插件已启用。若 DSH 提供了确认该插件可信任的界面，请先阅读源码再授权；安装脚本在本插件中不是必需步骤。
 4. 首次使用请看下一节配置 **自己的** API Key。其他用户不需要安装 OpenCode 客户端，也不需要复制作者的配置文件。如果你已有本地插件目录，更新时要替换为新目录或先移除旧版本，避免同一插件出现两份。
 
@@ -106,6 +110,6 @@ Host 按下面的顺序解析密钥：
 发布历史与验证记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 - `index.js`：Host 端，密钥解析、用量与 Console 详情的 HTTPS 请求、字段过滤和转换、缓存及两个内部只读路由。
-- `client.js`：浏览器端，用量条、设置页、锚定浮层（通过 React Portal 挂到 `document.body`，避免被输入区裁剪）、共享刷新逻辑和中英文本地化。
+- `client.js`：浏览器端，用量条、设置页与锚定浮层（三处统一剩余口径；浮层通过 React Portal 挂到 `document.body`，避免被输入区裁剪）、共享刷新逻辑和中英文本地化。
 - `cordis.patch.yml`、`locale/`、`docs/`、`icon.svg`：安装补丁、中英文本地化和详情图像。
 - 没有测试或构建脚本随插件分发；兼容性验证记录见对应版本的 GitHub Release。

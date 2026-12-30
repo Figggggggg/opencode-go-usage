@@ -383,7 +383,9 @@ function parseMeters(body) {
     found = true
     meters[key] = {
       status: raw.status === 'rate-limited' ? 'rate-limited' : 'ok',
-      percent: Math.min(100, Math.max(0, Math.floor(percent))),
+      // Keep the API's precision: every surface derives and rounds the remaining
+      // share from this used percentage, so flooring here would shift displays by 1%.
+      percent: Math.min(100, Math.max(0, percent)),
       resetsAt: isoOrNull(raw.resetsAt),
     }
   }

@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "OpenCode Go 用量",
-    "description": "显示 OpenCode Go 订阅的用量情况——5 小时滚动窗口、每周窗口和每月额度——在消息输入框下方显示一条紧凑的用量条，并在设置中提供完整页面。使用你在 DSH 中配置的 OpenCode Go API Key（本插件配置、DSH 凭据库或环境变量 OPENCODE_GO_API_KEY），有界面可见时由 Host 每分钟向 opencode.ai/inference/go/v1/usage 查询一次；不会读取其他客户端的凭据文件。点击输入框下方的整条用量条或「设置 › OpenCode Go」中的「查看详情」，会在点击处上方展开非模态浮层，显示 Console 提供时的下次续费、各窗口的剩余比例与进度条、已用/额度金额和重置倒计时，以及刷新与 Console 入口。续费与金额只在打开时从 OpenCode Console 状态接口读取，部分密钥或账号可能无法获取；缺失窗口会回退到用量百分比。停用插件即停止全部请求。",
+    "description": "在消息输入框下方的紧凑用量条、设置页和点击后展开的非模态浮层中，统一显示 OpenCode Go 订阅的剩余用量——5 小时滚动窗口、每周窗口和每月额度。三处都显示剩余百分比、按剩余份额填充的进度条，并使用相同的颜色阈值：剩余低于 20% 为红色、低于 50% 为橙色，其余为绿色。使用你在 DSH 中配置的 OpenCode Go API Key（本插件配置、DSH 凭据库或环境变量 OPENCODE_GO_API_KEY），有界面可见时由 Host 每分钟向 opencode.ai/inference/go/v1/usage 查询一次；不会读取其他客户端的凭据文件。浮层还会在 OpenCode Console 提供数据时显示下次续费、已用/额度金额和重置倒计时。Console 只在打开浮层时读取，部分密钥或账号可能无法获取；缺失窗口会回退到用量百分比。停用插件即停止全部请求。",
     "detail": "docs/DETAIL.zh.md"
   }
 }

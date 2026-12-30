@@ -34,14 +34,13 @@ window.__ModuleLoader__.load({
     const DICT = {
       en: {
         nav: 'OpenCode Go',
-        intro: 'Usage of the OpenCode Go subscription as the console reports it: the rolling 5-hour window, the weekly window, and the monthly allowance.',
+        intro: 'Remaining usage of the OpenCode Go subscription as the console reports it: the rolling 5-hour window, the weekly window, and the monthly allowance.',
         window5h: '5-hour window',
         weekly: 'Weekly window',
         monthly: 'Monthly allowance',
         short5h: '5h',
         shortWeekly: 'Wk',
         shortMonthly: 'Mo',
-        percentUsed: '{percent}% used',
         limited: 'Limit reached',
         resets: 'Resets {time}',
         soon: 'any minute now',
@@ -67,7 +66,7 @@ window.__ModuleLoader__.load({
         sourceEnv: 'OPENCODE_GO_API_KEY',
         sourceStored: 'the saved DSH key',
         dockLabel: 'Go usage',
-        dockTitle: 'OpenCode Go usage — click for details, or use the refresh icon to update',
+        dockTitle: 'OpenCode Go remaining usage — click for details, or use the refresh icon to update',
         refreshing: 'Refreshing…',
         staleHint: 'Showing the last successful result; this refresh failed.',
         empty: 'No usage meters were reported.',
@@ -109,14 +108,13 @@ window.__ModuleLoader__.load({
       },
       zh: {
         nav: 'OpenCode Go',
-        intro: '按控制台口径显示 OpenCode Go 订阅用量：5 小时滚动窗口、每周窗口和每月额度。',
+        intro: '按控制台口径显示 OpenCode Go 订阅的剩余用量：5 小时滚动窗口、每周窗口和每月额度。',
         window5h: '5 小时窗口',
         weekly: '每周窗口',
         monthly: '每月额度',
         short5h: '5h',
         shortWeekly: '周',
         shortMonthly: '月',
-        percentUsed: '已用 {percent}%',
         limited: '已达上限',
         resets: '重置于 {time}',
         soon: '即将重置',
@@ -142,7 +140,7 @@ window.__ModuleLoader__.load({
         sourceEnv: 'OPENCODE_GO_API_KEY',
         sourceStored: '已保存的 DSH 密钥',
         dockLabel: 'Go 用量',
-        dockTitle: 'OpenCode Go 用量 — 点击查看详情，或点击刷新按钮更新',
+        dockTitle: 'OpenCode Go 剩余用量 — 点击查看详情，或点击刷新按钮更新',
         refreshing: '刷新中…',
         staleHint: '显示上次成功获取的结果；本次刷新失败。',
         empty: '接口未返回用量数据。',
@@ -734,11 +732,11 @@ window.__ModuleLoader__.load({
       return METERS.map((meter) => ({ key: meter.key, name: t(meter.name), short: t(meter.short) }))
     }
 
-    function toneOf(meter) {
-      if (meter === undefined || meter === null) return 'ok'
-      if (meter.status === 'rate-limited' || meter.percent >= 100) return 'danger'
-      if (meter.percent >= 85) return 'warn'
-      return 'ok'
+    /** Remaining share from the usage API's used percentage, clamped to 0...100. */
+    function remainingFromUsed(percentUsed) {
+      const used = Number(percentUsed)
+      if (!Number.isFinite(used)) return null
+      return Math.max(0, Math.min(100, 100 - used))
     }
 
     function fillClass(tone) {
@@ -1209,7 +1207,7 @@ window.__ModuleLoader__.load({
       windows.length === 0
         ? (busy || error !== null ? null : h('p', { className: 'ogu-pop-msg' }, t('empty')))
         : h('div', { className: 'ogu-pop-windows' }, ...windows.map((window) => {
-          const remaining = Math.max(0, Math.min(100, 100 - window.percentUsed))
+          const remaining = remainingFromUsed(window.percentUsed) ?? 0
           const shownRemaining = Math.round(remaining)
           const tone = toneForRemaining(remaining)
           const reset = resetCountdown(window.resetsAt, t, locale, now)
@@ -1283,7 +1281,8 @@ window.__ModuleLoader__.load({
         ? [t('dockTitle'), ...rows.map((meter) => {
           const data = state.meters[meter.key]
           const reset = resetText(data, t)
-          return reset === null ? `${meter.name} ${data.percent}%` : `${meter.name} ${data.percent}% · ${reset}`
+          const remaining = t('remainingPercent', { percent: Math.round(remainingFromUsed(data.percent) ?? 0) })
+          return reset === null ? `${meter.name} ${remaining}` : `${meter.name} ${remaining} · ${reset}`
         })].join('\n')
         : t('dockTitle')
 
@@ -1345,11 +1344,15 @@ window.__ModuleLoader__.load({
       h('span', { className: 'ogu-brand' }, t('dockLabel')),
       ...rows.map((meter) => {
         const data = state.meters[meter.key]
-        const tone = toneOf(data)
+        const remaining = remainingFromUsed(data.percent) ?? 0
+        const shownRemaining = Math.round(remaining)
+        const tone = toneForRemaining(remaining)
         const reset = resetText(data, t)
+        const percentText = t('remainingPercent', { percent: shownRemaining })
         const label = data.status === 'rate-limited'
-          ? `${meter.name} ${data.percent}% ${t('limited')}`
-          : `${meter.name} ${data.percent}%`
+          ? `${meter.name} ${percentText} ${t('limited')}`
+          : `${meter.name} ${percentText}`
+        const percentClass = 'ogu-pct ogu-tone-' + tone + (tone === 'danger' ? ' ogu-pct-danger' : '')
         return h('span', {
           className: 'ogu-chip',
           key: meter.key,
@@ -1359,8 +1362,8 @@ window.__ModuleLoader__.load({
         },
         h('span', null, meter.short),
         h('span', { className: 'ogu-track' },
-          h('span', { className: fillClass(tone), style: { width: `${data.percent}%` } })),
-        h('span', { className: tone === 'danger' ? 'ogu-pct ogu-pct-danger' : 'ogu-pct' }, `${data.percent}%`),
+          h('span', { className: fillClass(tone), style: { width: `${remaining}%` } })),
+        h('span', { className: percentClass }, percentText),
         data.status === 'rate-limited' ? h('span', { className: 'ogu-pct ogu-pct-danger' }, '!') : null)
       })),
       // Stale numbers stay useful, but they must not look current.
@@ -1446,24 +1449,25 @@ window.__ModuleLoader__.load({
             : null,
           ...rows.map((meter) => {
             const data = state.meters[meter.key]
-            const tone = toneOf(data)
+            const remaining = remainingFromUsed(data.percent) ?? 0
+            const shownRemaining = Math.round(remaining)
+            const tone = toneForRemaining(remaining)
             const reset = resetText(data, t)
-            const percent = Math.min(100, Math.max(0, Math.round(data.percent)))
+            const percentText = t('remainingPercent', { percent: shownRemaining })
+            const valueClass = 'ogu-meter-value ogu-tone-' + tone + (tone === 'danger' ? ' ogu-meter-value-danger' : '')
             return h('div', { className: 'ogu-meter', key: meter.key },
               h('div', { className: 'ogu-meter-head' },
                 h('span', { className: 'ogu-meter-name' }, meter.name),
-                h('span', {
-                  className: tone === 'danger' ? 'ogu-meter-value ogu-meter-value-danger' : 'ogu-meter-value',
-                }, t('percentUsed', { percent }))),
+                h('span', { className: valueClass }, percentText)),
               h('div', {
                 className: 'ogu-bar',
                 role: 'progressbar',
                 'aria-label': meter.name,
                 'aria-valuemin': 0,
                 'aria-valuemax': 100,
-                'aria-valuenow': percent,
-                'aria-valuetext': t('percentUsed', { percent }),
-              }, h('div', { className: fillClass(tone), style: { width: `${percent}%` } })),
+                'aria-valuenow': shownRemaining,
+                'aria-valuetext': percentText,
+              }, h('div', { className: fillClass(tone), style: { width: `${remaining}%` } })),
               h('div', { className: 'ogu-meter-foot' },
                 data.status === 'rate-limited' ? h('span', { className: 'ogu-tag' }, t('limited')) : h('span', null),
                 reset === null ? h('span', null) : h('span', null, reset)))
