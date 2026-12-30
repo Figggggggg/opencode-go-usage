@@ -1,64 +1,80 @@
-# OpenCode Go usage
+# OpenCode Go 用量
 
-A DeepSeek Harness plugin that shows how much of an [OpenCode Go](https://opencode.ai/docs/console/go/) subscription is used. It reads the same numbers the OpenCode console shows: the rolling 5-hour window, the weekly window, and the monthly allowance.
+[OpenCode Go 用量](https://github.com/Figggggggg/opencode-go-usage)是由 OpenCode Go 的用量接口驱动的 DeepSeek Harness（DSH）插件。它显示订阅的 **5 小时滚动窗口、每周窗口和每月额度**，不依赖 OpenCode 客户端。
 
-## Where it appears
+## 版本与兼容范围
 
-- **Below the message composer** — a compact strip with the three meters and one percentage each. Hover it for reset times; the ↻ button forces a refresh.
-- **Settings › OpenCode Go** — the full page: one meter row per window, limit state, reset time, last update, key source, and a refresh button.
+- **当前版本：`v1.0.0`**，对应 `package.json` 的 `1.0.0`。[GitHub Release](https://github.com/Figggggggg/opencode-go-usage/releases/tag/v1.0.0) 提供免构建压缩包；标签是 GitHub 发布标识，不带 `v` 才是清单的版本号。
+- **DSH 兼容范围：`^0.4.0-rc.2`**，与 `package.json` 的 `engines.dsh` 一致。验证记录见 [v1.0.0](https://github.com/Figggggggg/opencode-go-usage/releases/tag/v1.0.0)；由于 DSH 按预发布规则匹配 `^`，范围包括 `0.4.0` 的预发布和补丁版本以及 `0.4.x`，以安装时的检查结果为准；不保证未测试的候选、补丁或预发布版本。`0.4.1-alpha.1` 不满足范围；较旧版本或不满足范围的版本需要 DSH 的版本豁免才能加载，但不受支持。主要需求是 DSH **Web GUI** 及其 `conversation.composer.dock`、`settings.section` 插槽。
+- **运行依赖**：无需构建插件，不需要安装插件的第三方 npm 依赖。使用 DSH 自带的 Web 运行时和 React，不调用 DSH 内部模块；仅需能从本地 Host 访问 OpenCode 的 HTTPS 接口。
 
-Both surfaces share one snapshot source. While either is mounted the page re-reads the route every 60 seconds (paused while the page is hidden; five minutes while the last answer was a rejected key or an inactive subscription), and the Host caches a successful answer for 20 seconds so both surfaces never double-fetch. The strip stays hidden until there is something to show, and always stays hidden when no Go key exists — the Settings page explains how to add one.
+## 显示位置
 
-## Where the API key comes from
+- **消息输入框下方**：紧凑的用量条，显示三个百分比；悬停可查看重置时间，↻ 按钮强制刷新。
+- **设置 › OpenCode Go**：完整页面，显示各窗口的进度、是否存在限流标记、重置时间、上次更新时间、密钥来源和刷新按钮。
 
-The Host half uses an explicit key only, in this order:
+两个界面共用一份数据。只要有界面挂载，可见时约每 60 秒获取一次；页面隐藏时暂停。密钥被拒、无 Go 订阅或无密钥时改为每 5 分钟重试。Host 把成功结果缓存 20 秒并合并并发请求，因此两个界面不会同时拉两次。没有可显示的数据时用量条隐藏；未配置密钥时隐藏并保留设置页的配置指引。
 
-1. `config.apiKey` on this plugin's row.
-2. The reference named by `config.keyEnv` (default `OPENCODE_GO_API_KEY`) in the DSH credential store — the same key the model provider uses.
-3. That same environment variable in the Harness launch environment.
+## 安装（DSH）
 
-It deliberately does **not** read `~/.local/share/opencode/auth.json`, `account.json`, or any other client's credential file: the key belongs to the user's DSH configuration, and nothing else is borrowed. The key never reaches the browser.
+1. 先确认 DSH 版本：在终端运行 `dsh --version`。支持范围是 `^0.4.0-rc.2`；发布包的解压目录和仓库中没有需要运行的构建脚本。
+2. 在 GitHub 的 [v1.0.0 Release](https://github.com/Figggggggg/opencode-go-usage/releases/tag/v1.0.0) 下载 `opencode-go-usage-1.0.0.tar.gz`，解压；也可以在 Git 中检出标签后使用源码目录。发布包顶层只有一个 `opencode-go-usage/` 目录。GitHub 自动附带的 Source code 压缩包是另一份产物。
+3. 在 DSH 的 **Plugins › Add plugin** 中选择解压后的 `opencode-go-usage` 目录。只安装该目录本身，不要选择压缩包或上一层 `Downloads`。如果当前页面提示需要重启或激活，按提示操作，然后确认插件已启用。若 DSH 提供了确认该插件可信任的界面，请先阅读源码再授权；安装脚本在本插件中不是必需步骤。
+4. 首次使用请看下一节配置 **自己的** API Key。其他用户不需要安装 OpenCode 客户端，也不需要复制作者的配置文件。如果你已有本地插件目录，更新时要替换为新目录或先移除旧版本，避免同一插件出现两份。
 
-The key never reaches the browser. The Host registers one exact route on the authenticated `/api` channel (`GET /api/opencode-go/usage`); the browser half reads it from the page, and the Host performs the HTTPS request to `opencode.ai/inference/go/v1/usage` with one 15-second deadline covering headers and body.
+GitHub 网页上的仓库需要先下载或检出，不能等同于下载发布压缩包。主要安装路径是 DSH 的添加本地插件，不要求全局安装 `dsh`。若使用自带 CLI，需指定目标 profile；例如将压缩包解到绝对目录 `PLUGIN_DIR` 后，在该 DSH 对应的主机终端运行 `dsh plugin --profile web add "file:$PLUGIN_DIR"`，使用实际 profile 名替换 `web`。不要用版本豁免替代兼容性检查。
 
-## Configuration
+## 配置 API Key
 
-Every field is optional. Set them on the plugin row in the profile's `cordis.patch.yml` (or through the Settings › Plugins editor):
+Host 按下面的顺序解析密钥：
+
+1. **插件行的 `config.apiKey`**：显式密钥，非空时优先。
+2. **DSH 凭据存储**：按 `config.keyEnv` 查找，默认 `OPENCODE_GO_API_KEY`，引用名须是合法的环境变量名（字母、数字、下划线，且不以数字开头）。
+3. **DSH 启动环境**：同名环境变量。凭据存储没有该引用或没有可用的解析接口时，回退到 Host 进程启动时已传入的变量；启动后再导出变量不会自动生效。
+
+### 方式 A：让模型配置共用默认凭据引用（推荐）
+
+1. 在 DSH 中打开 **设置 › 模型**，寻找是 **OpenCode Go** 的服务商记录，或者你自行配置的 OpenCode Go 渠道。安装插件后，查看它使用的 **API Key** 引用是否为 `OPENCODE_GO_API_KEY`。DSH 自带 pi-ai 模型配置用 `apiKeyEnv` 指定凭据引用（本插件用 `keyEnv`）。这两个配置不必同名，只要引用都使用 `OPENCODE_GO_API_KEY` 即可；也可在下方方式 B 中让插件匹配你现有的引用名。不同 DSH 版本或自定义渠道的名称可能不同；这个插件不会自动探测其它变量名。如果现有模型渠道使用的是其它引用名，可执行下面的方式 B；不要为了本插件清除已工作的模型密钥。
+2. 保存**你自己的** OpenCode Go API Key。若模型卡片显示的是已有的凭据，不必为插件重复输入；该引用修好之后，模型与用量插件使用同一份凭据。
+3. 启动/重启 DSH Web 后进入 **设置 › OpenCode Go**，确认没有报“未配置 API Key”，并查看返回的窗口数据。用量条仅在 DSH 对话界面已选择工作区、显示消息输入框时会显示。
+4. 如果模型卡片没有默认引用，请在 DSH 凭据存储（默认 `$DSH_HOME/.credentials.yaml`）中保存引用 `refs.OPENCODE_GO_API_KEY`，只编辑自己的本地凭据文件并保留正确权限；也可使用插件行的自定义引用。不要把该文件提交到 Git。
+
+### 方式 B：插件行自定义引用或显式密钥
+
+在**你安装后生成的** profile 的 `cordis.patch.yml` 中使用实际已安装插件行，或通过 DSH **插件编辑器**编辑该行。建议保留 `apiKey: ''`，只设置凭据引用名称；默认安装本身不需要密钥字段。下列引用名仅用于说明，例子中没有真实密钥：
 
 ```yaml
 - id: opencode-go-usage
   name: '@local/opencode-go-usage'
   config:
-    apiKey: oc_sk_...       # explicit key; overrides the credential store
-    keyEnv: OPENCODE_GO_API_KEY   # credential reference to read when apiKey is empty
-    usageUrl: https://opencode.ai/inference/go/v1/usage
-    timeoutMs: 15000
-    cacheMs: 20000
+    apiKey: ''                    # 留空，交给凭据存储/启动环境
+    keyEnv: OPENCODE_GO_API_KEY   # 改成与你保存的凭据引用完全一致
 ```
 
-The row has no generated settings form; edit it in the profile's `cordis.patch.yml` and reload the bundle. Point `usageUrl` at a different endpoint if your workspace reports usage elsewhere.
+如果你确实要直接写进 `apiKey`，请只在自己的配置中填入真实密钥；不要把配置发送给他人。显式密钥优先于凭据存储。在 CLI 启动 DSH 前设置同名环境变量也可以作为后备，例如 `export OPENCODE_GO_API_KEY='…'`，然后在同一环境启动 DSH。此方式要求这个变量确实传入 Host 的启动进程。
 
-## Failure states
+### 插件可选项与排查
 
-- **No key** — nothing is configured under `apiKey` or the `keyEnv` reference; the card says how to configure one.
-- **401** — the key is unknown or revoked; sign in again or paste a new key.
-- **403 `EntitlementError`** — the workspace has no active Go subscription. The card links to the console checkout URL the API returns.
-- **Network / timeout** — the last known percentages stay on screen with an error notice, so a temporary outage does not blank the view.
+以下字段都可不填，默认值直接写在宿主插件中；不建议为了试用而修改这些值。
 
-## Limitations
+| 字段 | 默认值 | 用途 |
+| --- | --- | --- |
+| `apiKey` | 未设置 | 显式 API Key，优先于其它来源 |
+| `keyEnv` | `OPENCODE_GO_API_KEY` | 在 DSH 凭据存储或启动环境中查找的引用名 |
+| `usageUrl` | `https://opencode.ai/inference/go/v1/usage` | 用量接口地址；自定义部署才需要调整 |
+| `timeoutMs` | `15000` | Host 获取数据的超时（毫秒） |
+| `cacheMs` | `20000` | Host 缓存成功结果的时间（毫秒） |
 
-- Only the documented Go usage endpoint is read; there is no Zen/Console balance, per-model breakdown, or history.
-- The plugin needs the Host `connection` service to publish the route; in a profile without it the row loads but serves nothing, and the UI reports a transport failure.
-- Usage numbers are what the endpoint reports — they refresh on the endpoint's own cadence, not instantly after a request.
+- **未配置 Key**：确认引用名一致，且凭据绑定的是 DSH Host。插件不会读取 `~/.local/share/opencode/auth.json`、`account.json` 或其它 OpenCode 客户端凭据文件。
+- **401 Key 被拒/403 当前工作区无有效 Go 订阅**：按对应提示检查密钥、工作区和订阅。其它 403 不一定代表没有订阅。
+- **连接、解析或限额状态异常**：检查 Host 到 `opencode.ai` 的网络、接口响应和工作区。刷新失败时保留上次成功的界面读数并显示错误；刷新不会触发上游立即重新统计。
+- 所显示的接口是 OpenCode Go 的用量接口，不读其它来源。宿主只注册需要 DSH 页面鉴权的 `GET /api/opencode-go/usage`，该内部路由向官方接口请求时携带的是 **Host 上的** `Authorization: Bearer <你的 API Key>`。密钥不发给浏览器、用量条或 GitHub；公开本仓库不包含个人 API Key。
 
-## Install
+## 从源码阅读
 
-Plugins › **Add plugin** → choose this directory (it is a local bundle). Enabling it needs a Host restart or the HMR activation the Plugins page reports.
+发布历史与验证记录见 [CHANGELOG.md](CHANGELOG.md)。
 
-## Files
-
-- `index.js` — Host half: credential resolution, usage request, cache, and the `/api/opencode-go/usage` route.
-- `client.js` — browser half: the composer strip and the Settings page.
-- `cordis.patch.yml` — the bundle patch inserting the `opencode-go-usage` row.
-- `locale/` — plugin metadata in English and Chinese.
-- `docs/` — the plugin detail image.
+- `index.js`：Host 端，密钥解析、HTTPS 请求、数据转换、缓存和内部路由。
+- `client.js`：浏览器端，用量条、设置页和共享刷新逻辑。
+- `cordis.patch.yml`、`locale/`、`docs/`、`icon.svg`：安装补丁、中英文本地化和详情图像。
+- 没有测试或构建脚本随插件分发；兼容性验证记录见对应版本的 GitHub Release。
