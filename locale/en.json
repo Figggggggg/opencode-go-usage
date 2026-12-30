@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "OpenCode Go usage",
+    "description": "Shows how much of the OpenCode Go subscription is used — the rolling 5-hour window, the weekly window, and the monthly allowance — as a compact strip under the message composer and as a full page in Settings. Reads the OpenCode Go API key you configured in DSH (this plugin's row, the DSH credential store, or OPENCODE_GO_API_KEY) and asks opencode.ai/inference/go/v1/usage from the Host every minute while a surface is visible. It never reads another client's credential files. Find the strip below the composer; find the page in Settings › OpenCode Go. Turning the plugin off stops all requests.",
+    "detail": "docs/DETAIL.md"
+  }
+}
