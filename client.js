@@ -2,23 +2,33 @@ window.__ModuleLoader__.load({
   id: '@local/opencode-go-usage',
   factory(require) {
     const React = require('react')
+    const ReactDOM = require('react-dom')
     const h = React.createElement
+    // DSH's composer stack establishes a containing block and clips overflow,
+    // so a fixed child would be positioned relative to that stack, not the
+    // viewport. The popover therefore renders as a portal on document.body.
+    const portal = typeof ReactDOM.createPortal === 'function' ? ReactDOM.createPortal : (node) => node
 
     /** Locale namespace owned by this plugin. */
     const NS = 'opencodeGoUsage'
-    /** Authenticated Host route served by the plugin's Host half, below the page's base URL. */
+    /** Authenticated Host routes served by the plugin's Host half, below the page's base URL. */
     const USAGE_ROUTE = 'api/opencode-go/usage'
     const DETAILS_ROUTE = 'api/opencode-go/details'
     /** Deadline for one usage request; the Host gives up on its own request after 15 s. */
     const REQUEST_TIMEOUT_MS = 25000
     /** How often visible usage is repolled while a surface is mounted. */
     const REFRESH_MS = 60000
-    const BILLING_URL = 'https://opencode.ai/console'
+    const CONSOLE_URL = 'https://opencode.ai/console/go'
     /** Meters, in display order, with the payload keys the Host reports. */
     const METERS = [
       { key: 'rolling', name: 'window5h', short: 'short5h' },
       { key: 'weekly', name: 'weekly', short: 'shortWeekly' },
       { key: 'monthly', name: 'monthly', short: 'shortMonthly' },
+    ]
+    const POPOVER_WINDOWS = [
+      { key: 'rolling', name: 'popover5h' },
+      { key: 'weekly', name: 'popoverWeekly' },
+      { key: 'monthly', name: 'popoverMonthly' },
     ]
 
     const DICT = {
@@ -57,61 +67,45 @@ window.__ModuleLoader__.load({
         sourceEnv: 'OPENCODE_GO_API_KEY',
         sourceStored: 'the saved DSH key',
         dockLabel: 'Go usage',
-        dockTitle: 'OpenCode Go usage — click the refresh button to update',
+        dockTitle: 'OpenCode Go usage — click for details, or use the refresh icon to update',
         refreshing: 'Refreshing…',
         staleHint: 'Showing the last successful result; this refresh failed.',
         empty: 'No usage meters were reported.',
-        details: 'Billing details',
-        loadingDetails: 'Loading billing details…',
-        refreshingDetails: 'Refreshing billing details…',
-        openDetails: 'View billing details',
-        closeDetails: 'Close billing details',
-        detailsNote: 'Subscription and payment information comes from the OpenCode Console. Missing fields are not treated as zero.',
-        renewal: 'Subscription & next charge',
-        renewalHint: 'Renews when the paid term ends; this is not the monthly usage reset.',
-        renewalDate: 'Next renewal date',
-        endsCancelled: 'Access ends',
-        autoRenew: 'Auto-renewal',
-        on: 'On',
-        off: 'Off (access continues until paid term ends)',
-        renewalBlocked: 'Needs attention',
-        renewalStatus: 'Renewal charge',
-        pendingCharge: 'Pending',
-        retryAt: 'Next renewal retry',
-        scheduledAmount: 'Next charge',
-        amountNotReturned: 'Not reported by OpenCode',
-        amountHint: 'Only displayed when Console reports an upcoming checkout amount. List prices and usage-meter amounts are not billing charges.',
-        discount: 'Renewal discount',
-        paymentMethod: 'Payment method',
-        payingWithCredit: 'Credit (deducted at renewal)',
-        payments: 'Payment & top-up history',
-        paymentsHint: 'Console invoice and payment records; subscription renewals and credit top-ups may both appear here.',
-        paidAt: 'Paid at',
-        statusLabel: 'Status',
-        invoiceNumber: 'Invoice {number}',
-        pastInvoice: 'View invoice',
-        pastReceipt: 'Download receipt',
-        noInvoices: 'No invoice or payment records returned by Console.',
-        invoicesTruncated: 'Showing the first {count} billing records.',
-        invoicesRenderScope: 'The API returns another billing record format for some plan payments (often credit invoices with only an invoice number). Those are not rendered here; open the Console for the complete list.',
-        noAmount: 'Amount not provided',
-        detailUpdated: 'Billing information updated: {time}',
-        consoleOnly: 'Detailed billing is unavailable in this configuration. View it in OpenCode Console.',
-        detailsDenied: 'The Console endpoints rejected this key for subscription or billing details. Usage percentages remain available.',
-        detailsForbidden: 'This key or workspace is not allowed to read these billing details.',
-        detailsRateLimited: 'Console rate-limited the billing request. Try again later.',
-        detailsInvalid: 'Console returned billing data in an unexpected format.',
-        unknown: 'Not provided',
-        paymentCredit: 'Credit top-up',
-        paymentRecord: 'Payment record',
-        paymentGo: 'Go subscription',
-        paymentRenewal: 'Go renewal',
-        paymentUpgrade: 'Go upgrade',
-        paymentAutoTopup: 'Automatic top-up',
+        openDetails: 'View details',
+        popover5h: '5 hours',
+        popoverWeekly: 'This week',
+        popoverMonthly: 'This month',
+        subscriptionBadge: 'Subscription',
+        manageSubscription: 'Manage subscription in OpenCode Console',
+        loadingSubscription: 'Loading subscription…',
+        sourceApiKey: 'Source: Go API Key',
+        nextRenewal: 'Next renewal {date}',
+        expiresOn: 'Expires {date}',
+        renewalNeedsAttention: 'Renewal needs attention',
+        remainingPercent: '{percent}% left',
+        windowResetsSoon: 'Resetting soon',
+        windowResetsMinutes: 'Resets in {count} min',
+        windowResetsHours: 'Resets in {count} hr',
+        windowResetsHoursMinutes: 'Resets in {hours} hr {minutes} min',
+        windowResetsDays: 'Resets in {days} d',
+        windowResetsDaysHours: 'Resets in {days} d {hours} hr',
+        windowResetsAt: 'Resets {date}',
+        updatedJustNow: 'Updated just now',
+        updatedMinutesAgo: 'Updated {count} min ago',
+        updatedHoursAgo: 'Updated {count} hr ago',
+        updatedDate: 'Updated {date}',
+        updatingStatus: 'Updating…',
+        noDataYet: 'No data yet',
+        refreshNow: 'Refresh now',
+        closePopover: 'Close',
+        updateFailed: 'Update failed',
+        detailsDenied: 'Console did not allow this key to read subscription details. Usage percentages remain available.',
+        detailsRateLimited: 'Console rate-limited the request. Try again later.',
+        detailsInvalid: 'Console returned subscription data in an unexpected format.',
         detailsTimeout: 'The Console request timed out.',
         detailsNetwork: 'The Host could not reach the Console.',
         detailsFailed: 'The Console request failed.',
-        openDetailsLink: 'Open OpenCode Console',
+        consoleOnly: 'Subscription amounts are unavailable for this usage endpoint configuration. Open OpenCode Console for details.',
       },
       zh: {
         nav: 'OpenCode Go',
@@ -148,64 +142,47 @@ window.__ModuleLoader__.load({
         sourceEnv: 'OPENCODE_GO_API_KEY',
         sourceStored: '已保存的 DSH 密钥',
         dockLabel: 'Go 用量',
-        dockTitle: 'OpenCode Go 用量 — 点击刷新按钮更新',
+        dockTitle: 'OpenCode Go 用量 — 点击查看详情，或点击刷新按钮更新',
         refreshing: '刷新中…',
         staleHint: '显示上次成功获取的结果；本次刷新失败。',
         empty: '接口未返回用量数据。',
-        details: '账单详情',
-        loadingDetails: '正在获取账单详情…',
-        refreshingDetails: '正在刷新账单详情…',
-        openDetails: '查看账单详情',
-        closeDetails: '关闭账单详情',
-        detailsNote: '订阅和账单信息取自 OpenCode Console；未获取的字段不会当作零金额。',
-        renewal: '订阅与续费',
-        renewalHint: '这里显示当前付费周期的续费时间，不是每月用量重置时间。',
-        renewalDate: '下次续费日期',
-        endsCancelled: '到期时间',
-        autoRenew: '自动续费',
-        on: '开启',
-        off: '关闭（已付费周期结束后停止）',
-        renewalBlocked: '需要处理',
-        renewalStatus: '续费扣款',
-        pendingCharge: '处理中',
-        retryAt: '下次续费重试',
-        scheduledAmount: '应扣金额',
-        amountNotReturned: 'OpenCode 未提供',
-        amountHint: '只有 Console 提供了下一笔结账金额才会显示；套餐标价与用量额度不等同于实际扣款。',
-        discount: '续费抵扣',
-        paymentMethod: '付款方式',
-        payingWithCredit: 'Credit（续费时从工作区余额扣除）',
-        payments: '支付与充值记录',
-        paymentsHint: '取自 Console 的发票与支付记录，订阅续费及工作区余额充值均可能包含在内。',
-        paidAt: '支付时间',
-        statusLabel: '状态',
-        invoiceNumber: '发票 {number}',
-        pastInvoice: '查看发票',
-        pastReceipt: '下载收据',
-        noInvoices: 'Console 未返回可用的发票或支付记录。',
-        invoicesTruncated: '仅显示最近的 {count} 条账单记录。',
-        invoicesRenderScope: '部分套餐支付的账单是另一种记录格式（例如含发票号但无 JSON 的 credit invoice），这里未显示；请在 Console 查看完整列表。',
-        noAmount: '未提供金额',
-        detailUpdated: '账单信息更新于 {time}',
-        consoleOnly: '当前配置不支持读取账单详情，请在 OpenCode Console 中查看。',
-        detailsDenied: 'Console 的订阅或账单接口未接受当前密钥，用量百分比仍可使用。',
-        detailsForbidden: '当前密钥或工作区无权读取这些账单详情。',
-        detailsRateLimited: 'Console 对账单请求限流，请稍后重试。',
-        detailsInvalid: 'Console 返回的账单数据格式与预期不符。',
-        unknown: '未提供',
-        paymentCredit: '余额充值',
-        paymentRecord: '支付记录',
-        paymentGo: 'Go 订阅',
-        paymentRenewal: 'Go 续费',
-        paymentUpgrade: 'Go 套餐升级',
-        paymentAutoTopup: '自动充值',
+        openDetails: '查看详情',
+        popover5h: '5 小时',
+        popoverWeekly: '本周',
+        popoverMonthly: '本月',
+        subscriptionBadge: '订阅',
+        manageSubscription: '在 OpenCode Console 中管理订阅',
+        loadingSubscription: '正在获取订阅信息…',
+        sourceApiKey: '数据来源：Go API Key',
+        nextRenewal: '下次续费 {date}',
+        expiresOn: '将于 {date} 到期',
+        renewalNeedsAttention: '续费需要处理',
+        remainingPercent: '剩余 {percent}%',
+        windowResetsSoon: '即将重置',
+        windowResetsMinutes: '{count} 分钟后重置',
+        windowResetsHours: '{count} 小时后重置',
+        windowResetsHoursMinutes: '{hours} 小时 {minutes} 分后重置',
+        windowResetsDays: '{days} 天后重置',
+        windowResetsDaysHours: '{days} 天 {hours} 小时后重置',
+        windowResetsAt: '{date} 重置',
+        updatedJustNow: '更新于 刚刚',
+        updatedMinutesAgo: '更新于 {count} 分钟前',
+        updatedHoursAgo: '更新于 {count} 小时前',
+        updatedDate: '更新于 {date}',
+        updatingStatus: '正在更新…',
+        noDataYet: '尚未获取数据',
+        refreshNow: '立即刷新',
+        closePopover: '关闭',
+        updateFailed: '更新失败',
+        detailsDenied: 'Console 未接受当前密钥读取订阅详情，用量百分比仍可使用。',
+        detailsRateLimited: 'Console 请求被限流，请稍后重试。',
+        detailsInvalid: 'Console 返回的订阅数据格式与预期不符。',
         detailsTimeout: 'Console 请求超时。',
         detailsNetwork: 'Host 无法连接 Console。',
         detailsFailed: 'Console 请求失败。',
-        openDetailsLink: '打开 OpenCode Console',
+        consoleOnly: '当前用量接口配置不支持读取订阅金额，请在 OpenCode Console 中查看。',
       },
     }
-
     const CSS = `
       .ogu-dock {
         display: flex;
@@ -388,8 +365,8 @@ window.__ModuleLoader__.load({
         flex-wrap: wrap;
         gap: 10px;
         border: 0;
-        border-radius: 5px;
-        padding: 2px 4px;
+        border-radius: 6px;
+        padding: 2px 5px;
         background: transparent;
         color: inherit;
         font: inherit;
@@ -397,62 +374,136 @@ window.__ModuleLoader__.load({
       }
       .ogu-trigger:hover { background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); }
       .ogu-trigger:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
-      .ogu-dialog {
-        width: min(580px, calc(100vw - 32px));
-        max-height: min(90vh, 760px);
-        padding: 0;
-        overflow: hidden;
+
+      /* Anchored usage popover (non-modal, opens above the clicked control). */
+      .ogu-pop {
+        position: fixed;
+        z-index: 2147483000;
+        box-sizing: border-box;
+        width: min(340px, calc(100vw - 24px));
+        max-height: calc(100vh - 24px);
+        overflow-y: auto;
+        padding: 16px 16px 12px;
         border: 0.5px solid var(--dsw-alias-border-l2);
-        border-radius: 14px;
+        border-radius: 12px;
         background: var(--dsw-alias-bg-layer-1);
         color: var(--dsw-alias-label-primary);
+        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.30), 0 3px 10px rgba(0, 0, 0, 0.16);
+        font: inherit;
+        font-size: 12px;
+        line-height: 1.45;
+        outline: none;
+        animation: ogu-pop-in 160ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
       }
-      .ogu-dialog::backdrop { background: rgba(0, 0, 0, 0.44); }
-      .ogu-dialog-shell { display: flex; flex-direction: column; max-height: min(90vh, 760px); font: inherit; font-size: 13px; line-height: 1.55; }
-      .ogu-dialog-header, .ogu-dialog-footer {
+      .ogu-pop *, .ogu-pop *::before, .ogu-pop *::after { box-sizing: border-box; }
+      @keyframes ogu-pop-in {
+        from { opacity: 0; transform: translateY(8px) scale(0.985); }
+        to { opacity: 1; transform: translateY(0) scale(1); }
+      }
+      .ogu-pop-head { display: flex; align-items: center; gap: 8px; min-height: 22px; }
+      .ogu-pop-mark { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; flex: none; color: #4b9bff; }
+      .ogu-pop-mark svg { display: block; }
+      .ogu-pop-title { margin: 0; font-size: 14px; font-weight: 650; line-height: 1.2; letter-spacing: 0.005em; color: var(--dsw-alias-label-primary); }
+      .ogu-pop-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 1px 6px;
+        border-radius: 999px;
+        background: rgba(64, 140, 255, 0.16);
+        color: #4b9bff;
+        font-size: 9px;
+        font-weight: 600;
+        line-height: 1.5;
+        white-space: nowrap;
+      }
+      .ogu-pop-head-spacer { flex: 1; min-width: 0; }
+      .ogu-pop-iconbtn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        height: 22px;
+        flex: none;
+        padding: 0;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--dsw-alias-label-secondary);
+        font: inherit;
+        text-decoration: none;
+        cursor: pointer;
+      }
+      .ogu-pop-iconbtn:hover { background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); }
+      .ogu-pop-iconbtn:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
+      .ogu-pop-iconbtn[disabled] { opacity: 0.45; cursor: default; }
+      .ogu-pop-iconbtn svg { display: block; }
+      .ogu-pop-plan {
         display: flex;
         align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        padding: 16px 20px;
+        gap: 4px;
+        margin: 6px 0 0;
+        font-size: 11px;
+        line-height: 1.45;
+        color: var(--dsw-alias-label-secondary);
+        font-variant-numeric: tabular-nums;
       }
-      .ogu-dialog-header { border-bottom: 0.5px solid var(--dsw-alias-border-l1); }
-      .ogu-dialog-title { margin: 0; font-size: 16px; line-height: 1.4; font-weight: 600; }
-      .ogu-dialog-body { display: flex; flex-direction: column; gap: 18px; padding: 16px 20px; overflow: auto; overscroll-behavior: contain; }
-      .ogu-detail-section h3 { margin: 0 0 10px; font-size: 13px; font-weight: 600; }
-      .ogu-detail-section p { margin: 0; }
-      .ogu-detail-panel {
+      .ogu-pop-plan > svg { flex: none; }
+      .ogu-pop-plan-text { min-width: 0; overflow-wrap: anywhere; }
+      .ogu-pop-plan-warn { color: var(--dsw-alias-state-warn-primary); }
+      .ogu-pop-windows { display: flex; flex-direction: column; gap: 14px; margin-top: 12px; }
+      .ogu-pop-window { display: flex; flex-direction: column; gap: 5px; }
+      .ogu-pop-window-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+      .ogu-pop-window-name { font-size: 12px; font-weight: 500; line-height: 1.4; color: var(--dsw-alias-label-primary); }
+      .ogu-pop-remain { font-size: 13px; font-weight: 600; line-height: 1.3; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+      .ogu-pop-track {
+        display: block;
+        position: relative;
+        width: 100%;
+        height: 6px;
+        border-radius: 999px;
+        background: var(--dsw-alias-border-l1);
+        background: color-mix(in srgb, var(--dsw-alias-label-primary) 10%, transparent);
+        overflow: hidden;
+      }
+      .ogu-pop-fill { display: block; height: 100%; border-radius: 999px; background: currentColor; }
+      .ogu-tone-ok { color: var(--dsw-alias-state-success-primary); }
+      .ogu-tone-warn { color: var(--dsw-alias-state-warn-primary); }
+      .ogu-tone-danger { color: var(--dsw-alias-state-error-primary); }
+      .ogu-pop-detail { margin: 0; font-size: 10.5px; line-height: 1.45; color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+      .ogu-pop-msg { display: flex; align-items: center; gap: 7px; margin: 12px 0 0; min-height: 18px; font-size: 11px; color: var(--dsw-alias-label-secondary); }
+      .ogu-pop-msg-error { color: var(--dsw-alias-state-error-primary); }
+      .ogu-spinner {
+        display: inline-block;
+        width: 11px;
+        height: 11px;
+        flex: none;
+        border: 1.5px solid var(--dsw-alias-border-l2);
+        border-top-color: var(--dsw-alias-brand-primary);
+        border-radius: 50%;
+        animation: ogu-spin 800ms linear infinite;
+      }
+      @keyframes ogu-spin { to { transform: rotate(360deg); } }
+      .ogu-pop-error {
         display: flex;
         flex-direction: column;
-        gap: 10px;
-        padding: 12px 14px;
-        border: 0.5px solid var(--dsw-alias-border-l1);
-        border-radius: 10px;
-        background: var(--dsw-alias-bg-base);
+        gap: 3px;
+        margin-top: 10px;
+        padding: 8px 10px;
+        border-radius: 8px;
+        background: rgba(239, 68, 68, 0.1);
+        background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, transparent);
       }
-      .ogu-fields { display: grid; grid-template-columns: minmax(95px, max-content) minmax(0, 1fr); gap: 7px 16px; margin: 0; }
-      .ogu-fields dt { color: var(--dsw-alias-label-secondary); }
-      .ogu-fields dd { margin: 0; color: var(--dsw-alias-label-primary); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-      .ogu-detail-note { color: var(--dsw-alias-label-secondary); font-size: 12px; }
-      .ogu-detail-warning { color: var(--dsw-alias-state-warn-primary); }
-      .ogu-invoices { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
-      .ogu-invoice {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: 8px;
-        padding: 10px 12px;
-        border: 0.5px solid var(--dsw-alias-border-l1);
-        border-radius: 9px;
-        background: var(--dsw-alias-bg-base);
+      .ogu-pop-error-title { margin: 0; font-size: 10.5px; font-weight: 600; line-height: 1.4; color: var(--dsw-alias-state-error-primary); }
+      .ogu-pop-error-text { margin: 0; font-size: 10px; line-height: 1.45; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
+      .ogu-pop-sep { height: 1px; margin: 12px 0 0; border: 0; background: var(--dsw-alias-border-l1); }
+      .ogu-pop-foot { display: flex; align-items: center; gap: 8px; padding-top: 9px; font-size: 10.5px; line-height: 1.4; color: var(--dsw-alias-label-secondary); }
+      .ogu-pop-foot-text { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+      .ogu-pop-foot-actions { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+      .ogu-pop-foot .ogu-pop-iconbtn { width: 24px; height: 24px; }
+      @media (prefers-reduced-motion: reduce) {
+        .ogu-pop { animation: none; }
+        .ogu-spinner { animation: none; }
       }
-      .ogu-invoice-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
-      .ogu-invoice-time { color: var(--dsw-alias-label-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
-      .ogu-invoice-amount { font-weight: 600; }
-      .ogu-invoice-links { display: flex; gap: 12px; font-size: 12px; }
-      .ogu-dialog-footer { border-top: 0.5px solid var(--dsw-alias-border-l1); }
-      .ogu-dialog-footer .ogu-link { font-size: 12px; }
     `
 
     /**
@@ -563,7 +614,7 @@ window.__ModuleLoader__.load({
         return inflight
       }
 
-      // Billing details are requested only on demand; usage polling never waits for them.
+      // Subscription details are requested only on demand; usage polling never waits for them.
       const loadDetails = ({ force = false } = {}) => {
         if (detailsInflight !== null) return force ? detailsInflight.then(() => loadDetails({ force: true })) : detailsInflight
         if (state.details !== null) set({ detailsRefreshing: true })
@@ -574,7 +625,7 @@ window.__ModuleLoader__.load({
             if (result === null || typeof result !== 'object' || typeof result.ok !== 'boolean') {
               set({
                 detailsStatus: 'error', detailsRefreshing: false,
-                detailsError: { code: 'transport', message: 'Malformed billing response.', details: {} },
+                detailsError: { code: 'transport', message: 'Malformed details response.', details: {} },
               })
               return
             }
@@ -796,168 +847,405 @@ window.__ModuleLoader__.load({
         fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round',
       }))
     }
+    function formatMonthDay(iso, locale) {
+      if (typeof iso !== 'string' || iso === '') return null
+      const date = new Date(iso)
+      if (Number.isNaN(date.getTime())) return null
+      try {
+        return new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(date)
+      } catch {
+        return `${date.getMonth() + 1}/${date.getDate()}`
+      }
+    }
 
-    function formatDetailTime(iso, locale) {
-      if (typeof iso !== 'string' || Number.isNaN(new Date(iso).getTime())) return '—'
+    function formatResetMoment(iso, locale) {
+      if (typeof iso !== 'string' || iso === '') return null
+      const date = new Date(iso)
+      if (Number.isNaN(date.getTime())) return null
       try {
         return new Intl.DateTimeFormat(locale, {
-          year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', timeZoneName: 'short',
-        }).format(new Date(iso))
+          month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
+        }).format(date)
       } catch {
-        return new Date(iso).toLocaleString()
+        return date.toISOString().slice(5, 16).replace('T', ' ')
       }
     }
 
-    function formatMoney(amount, currency, locale) {
-      if (!Number.isFinite(amount) || typeof currency !== 'string' || !/^[a-z]{3}$/iu.test(currency)) return null
+    function formatUsd(amount, currency, locale) {
+      if (!Number.isFinite(amount)) return null
+      const code = typeof currency === 'string' && /^[a-z]{3}$/iu.test(currency) ? currency.toUpperCase() : 'USD'
+      if (code === 'USD') return `$${amount.toFixed(2)}`
       try {
-        return new Intl.NumberFormat(locale, { style: 'currency', currency: currency.toUpperCase() }).format(amount)
+        return new Intl.NumberFormat(locale, { style: 'currency', currency: code }).format(amount)
       } catch {
-        return `${amount.toFixed(2)} ${currency.toUpperCase()}`
+        return `${amount.toFixed(2)} ${code}`
       }
     }
 
-    function paymentLabel(purpose, t) {
-      if (purpose === null || purpose === '') return t('paymentRecord')
-      if (/renew/iu.test(purpose)) return t('paymentRenewal')
-      if (/upgrade/iu.test(purpose)) return t('paymentUpgrade')
-      if (/auto.*(top|recharge)/iu.test(purpose)) return t('paymentAutoTopup')
-      if (/credit|top.?up/iu.test(purpose)) return t('paymentCredit')
-      if (/^go([-_](plus|teams))?$/iu.test(purpose)) return t('paymentGo')
-      return purpose.replace(/[-_]+/gu, ' ')
+    function resetCountdown(iso, t, locale, now) {
+      if (typeof iso !== 'string' || iso === '') return null
+      const target = Date.parse(iso)
+      if (!Number.isFinite(target)) return null
+      const remaining = target - now
+      if (remaining <= 0) return t('windowResetsSoon')
+      if (remaining >= 36 * 3600 * 1000) {
+        const date = formatResetMoment(iso, locale)
+        return date === null ? null : t('windowResetsAt', { date })
+      }
+      if (remaining >= 24 * 3600 * 1000) {
+        const totalHours = Math.max(1, Math.floor(remaining / 3600000))
+        const days = Math.floor(totalHours / 24)
+        const hours = totalHours % 24
+        return hours > 0
+          ? t('windowResetsDaysHours', { days, hours })
+          : t('windowResetsDays', { days })
+      }
+      const totalMinutes = Math.max(1, Math.floor(remaining / 60000))
+      const hours = Math.floor(totalMinutes / 60)
+      const minutes = totalMinutes % 60
+      if (hours > 0) {
+        return minutes > 0
+          ? t('windowResetsHoursMinutes', { hours, minutes })
+          : t('windowResetsHours', { count: hours })
+      }
+      return t('windowResetsMinutes', { count: totalMinutes })
     }
 
-    function detailsFieldError(reason, t) {
-      if (reason === 'no-key') return t('errorNoKey')
-      if (reason === 'denied' || reason === 'unauthorized') return t('detailsDenied')
-      if (reason === 'forbidden') return t('detailsForbidden')
-      if (reason === 'rate-limited') return t('detailsRateLimited')
-      if (reason === 'unsupported') return t('consoleOnly')
-      if (reason === 'timeout') return t('detailsTimeout')
-      if (reason === 'network') return t('detailsNetwork')
-      return t('detailsInvalid')
+    function updatedLabel(iso, t, locale, now) {
+      if (typeof iso !== 'string' || iso === '') return t('noDataYet')
+      const at = Date.parse(iso)
+      if (!Number.isFinite(at)) return t('noDataYet')
+      const seconds = Math.max(0, (now - at) / 1000)
+      if (seconds < 60) return t('updatedJustNow')
+      if (seconds < 3600) return t('updatedMinutesAgo', { count: Math.max(1, Math.floor(seconds / 60)) })
+      if (seconds < 86400) return t('updatedHoursAgo', { count: Math.floor(seconds / 3600) })
+      const date = formatMonthDay(iso, locale)
+      return date === null ? t('noDataYet') : t('updatedDate', { date })
     }
 
-    function detailsRequestError(error, t) {
-      if (error?.code === 'no-key') return t('errorNoKey')
-      if (error?.code === 'network') return t('detailsNetwork')
-      if (error?.code === 'timeout') return t('detailsTimeout')
-      if (error?.code === 'transport') return t('detailsFailed')
-      return t('detailsFailed')
+    function toneForRemaining(remaining) {
+      if (remaining < 20) return 'danger'
+      if (remaining < 50) return 'warn'
+      return 'ok'
     }
 
-    function DetailsDialog({ t, state, onClose, locale }) {
-      const reference = React.useRef(null)
-      const closeButton = React.useRef(null)
-      const titleId = 'ogu-details-' + React.useId().replace(/:/gu, '')
-      React.useEffect(() => {
-        const dialog = reference.current
-        if (dialog === null) return undefined
-        if (typeof dialog.showModal === 'function') { if (!dialog.open) dialog.showModal() }
-        else dialog.setAttribute('open', '')
-        if (closeButton.current !== null && typeof closeButton.current.focus === 'function') closeButton.current.focus()
-        return () => {
-          if (dialog.open && typeof dialog.close === 'function') dialog.close()
-          else dialog.removeAttribute('open')
+    function detailsErrorMessage(error, t) {
+      switch (error?.code) {
+        case 'no-key': return t('errorNoKey')
+        case 'unauthorized':
+        case 'forbidden': return t('detailsDenied')
+        case 'unsupported': return t('consoleOnly')
+        case 'rate-limited': return t('detailsRateLimited')
+        case 'bad-response': return t('detailsInvalid')
+        case 'timeout': return t('detailsTimeout')
+        case 'network': return t('detailsNetwork')
+        default: return t('detailsFailed')
+      }
+    }
+
+    function popoverWindows(state, t) {
+      const detailed = new Map()
+      if (state.details !== null && Array.isArray(state.details.windows)) {
+        for (const window of state.details.windows) {
+          if (window !== null && typeof window === 'object' && typeof window.key === 'string') {
+            detailed.set(window.key, window)
+          }
         }
+      }
+      const windows = []
+      for (const definition of POPOVER_WINDOWS) {
+        const fromConsole = detailed.get(definition.key)
+        if (fromConsole !== undefined && Number.isFinite(fromConsole.percentUsed)
+          && typeof fromConsole.resetsAt === 'string' && Number.isFinite(Date.parse(fromConsole.resetsAt))) {
+          windows.push({
+            key: definition.key,
+            name: t(definition.name),
+            percentUsed: fromConsole.percentUsed,
+            resetsAt: fromConsole.resetsAt,
+            used: Number.isFinite(fromConsole.used) ? fromConsole.used : null,
+            limit: Number.isFinite(fromConsole.limit) ? fromConsole.limit : null,
+          })
+          continue
+        }
+        const meter = state.meters !== null && state.meters !== undefined ? state.meters[definition.key] : null
+        const percent = meter !== null && typeof meter === 'object' ? Number(meter.percent) : NaN
+        const resetsAt = meter !== null && typeof meter === 'object' && typeof meter.resetsAt === 'string'
+          ? meter.resetsAt : null
+        if (Number.isFinite(percent) && resetsAt !== null && Number.isFinite(Date.parse(resetsAt))) {
+          windows.push({
+            key: definition.key,
+            name: t(definition.name),
+            percentUsed: percent,
+            resetsAt,
+            used: null,
+            limit: null,
+          })
+        }
+      }
+      return windows
+    }
+
+    function popoverPlanLine(state, t, locale) {
+      const renewal = state.details?.renewal ?? null
+      if (renewal !== null) {
+        if (renewal.renewalStopped) {
+          const date = renewal.accessEndsAt ? formatMonthDay(renewal.accessEndsAt, locale) : null
+          if (date !== null) return { text: t('expiresOn', { date }), warn: false }
+        }
+        if (renewal.blocked) return { text: t('renewalNeedsAttention'), warn: true }
+        if (renewal.termAt) {
+          const date = formatMonthDay(renewal.termAt, locale)
+          if (date !== null) {
+            let text = t('nextRenewal', { date })
+            if (renewal.nextAmount !== null) {
+              const amount = formatUsd(renewal.nextAmount.amount, renewal.nextAmount.currency, locale)
+              if (amount !== null) text += ` · ${amount}`
+            }
+            return { text, warn: false }
+          }
+        }
+      }
+      if (state.details === null && state.detailsStatus === 'loading') {
+        return { text: t('loadingSubscription'), warn: false }
+      }
+      return { text: t('sourceApiKey'), warn: false }
+    }
+
+    function PieIcon() {
+      return h('svg', { viewBox: '0 0 20 20', width: 18, height: 18, 'aria-hidden': true, focusable: 'false' },
+        h('path', { d: 'M9.1 2.2a7.9 7.9 0 1 0 8.7 8.7H9.1V2.2Z', fill: 'currentColor' }),
+        h('path', { d: 'M11.2 0.6a9.2 9.2 0 0 1 8.2 8.2h-8.2V0.6Z', fill: 'currentColor', opacity: 0.55 }))
+    }
+
+    function CalendarIcon() {
+      return h('svg', {
+        viewBox: '0 0 16 16', width: 11, height: 11, fill: 'none', stroke: 'currentColor',
+        strokeWidth: 1.2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true, focusable: 'false',
+      },
+      h('rect', { x: 2, y: 3.2, width: 12, height: 10.4, rx: 1.6 }),
+      h('path', { d: 'M5 1.7v3M11 1.7v3M2 6.5h12' }))
+    }
+
+    function GearIcon() {
+      return h('svg', {
+        viewBox: '0 0 24 24', width: 14, height: 14, fill: 'none', stroke: 'currentColor',
+        strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true, focusable: 'false',
+      },
+      h('path', { d: 'M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z' }),
+      h('circle', { cx: 12, cy: 12, r: 3 }))
+    }
+
+    function PowerIcon() {
+      return h('svg', {
+        viewBox: '0 0 24 24', width: 14, height: 14, fill: 'none', stroke: 'currentColor',
+        strokeWidth: 1.8, strokeLinecap: 'round', 'aria-hidden': true, focusable: 'false',
+      },
+      h('path', { d: 'M12 2v10' }),
+      h('path', { d: 'M18.4 6.6a9 9 0 1 1-12.8 0' }))
+    }
+
+    /**
+     * Non-modal popover anchored above the control that opened it. It closes on
+     * outside pointer down, Escape, or its power button; the header gear opens
+     * OpenCode Console for managing the subscription.
+     */
+    function UsagePopover({ t, state, anchor, locale, onClose, refresh }) {
+      const popoverRef = React.useRef(null)
+      const [position, setPosition] = React.useState(null)
+      const titleId = 'ogu-pop-title-' + React.useId().replace(/[^a-zA-Z0-9_-]/gu, '')
+      const now = Date.now()
+      const windows = popoverWindows(state, t)
+      const renewal = state.details?.renewal ?? null
+      const plan = popoverPlanLine(state, t, locale)
+      const error = state.detailsError
+      const busy = state.refreshing || state.detailsRefreshing
+        || state.detailsStatus === 'loading' || state.status === 'loading'
+      const updatedIso = state.details?.fetchedAt ?? state.fetchedAt
+
+      React.useLayoutEffect(() => {
+        const popover = popoverRef.current
+        if (popover === null || anchor === null || typeof anchor.getBoundingClientRect !== 'function') return undefined
+        const update = () => {
+          const rect = anchor.getBoundingClientRect()
+          const width = popover.offsetWidth || 340
+          // When the popover is already height-constrained, offsetHeight is the
+          // clamped box, not the natural card height. scrollHeight keeps the full
+          // content height; add the border box delta so a second measurement
+          // (new details, resize, refresh) cannot mistake the clamp for fit.
+          const borders = Math.max(0, popover.offsetHeight - popover.clientHeight)
+          const measured = popover.scrollHeight + borders
+          const height = measured > 0 ? measured : (popover.offsetHeight || 280)
+          const viewWidth = globalThis.innerWidth || 1280
+          const viewHeight = globalThis.innerHeight || 800
+          const margin = 12
+          const gap = 10
+          let left = Math.round(rect.left + rect.width / 2 - width / 2)
+          left = Math.min(Math.max(margin, left), Math.max(margin, viewWidth - width - margin))
+          let top = Math.round(rect.top - height - gap)
+          let placement = 'above'
+          let maxHeight = viewHeight - margin * 2
+          if (top < margin) {
+            const below = Math.round(rect.bottom + gap)
+            if (below + height <= viewHeight - margin) {
+              top = Math.max(margin, below)
+              placement = 'below'
+            } else {
+              // Neither side fits the full card: use the roomier side and let it
+              // scroll inside its own max-height instead of leaving the viewport.
+              const aboveSpace = Math.max(0, Math.floor(rect.top - gap - margin))
+              const belowSpace = Math.max(0, Math.floor(viewHeight - rect.bottom - gap - margin))
+              if (aboveSpace >= belowSpace) {
+                maxHeight = Math.max(120, aboveSpace)
+                top = margin
+                placement = 'above'
+              } else {
+                maxHeight = Math.max(120, belowSpace)
+                top = Math.max(margin, viewHeight - margin - maxHeight)
+                placement = 'below'
+              }
+            }
+          }
+          const originX = Math.min(Math.max(0, rect.left + rect.width / 2 - left), width)
+          const next = {
+            left, top, maxHeight,
+            transformOrigin: `${Math.round(originX)}px ${placement === 'above' ? 'bottom' : 'top'}`,
+          }
+          setPosition(previous => previous !== null && previous.left === next.left
+            && previous.top === next.top && previous.maxHeight === next.maxHeight
+            && previous.transformOrigin === next.transformOrigin ? previous : next)
+        }
+        update()
+        globalThis.addEventListener('resize', update)
+        globalThis.addEventListener('scroll', update, true)
+        const observer = typeof globalThis.ResizeObserver === 'function'
+          ? new globalThis.ResizeObserver(update) : null
+        if (observer !== null) observer.observe(popover)
+        return () => {
+          globalThis.removeEventListener('resize', update)
+          globalThis.removeEventListener('scroll', update, true)
+          if (observer !== null) observer.disconnect()
+        }
+      }, [anchor, locale, state.details, state.detailsError, state.detailsStatus, state.detailsRefreshing, state.refreshing, state.status, t])
+
+      // Move keyboard focus into the card once its measured, visible position
+      // has committed. A hidden element cannot take focus during the first paint.
+      const focusedRef = React.useRef(false)
+      const forceTick = React.useReducer((count) => count + 1, 0)[1]
+      React.useEffect(() => {
+        const timer = globalThis.setInterval(() => {
+          // Refresh relative labels and the reset countdown while the card stays open.
+          if (popoverRef.current !== null) forceTick()
+        }, 30000)
+        return () => { globalThis.clearInterval(timer) }
       }, [])
-      const details = state.details
-      const loading = details === null && state.detailsError === null
-      const renewal = details?.renewal ?? null
-      const invoices = details?.invoices ?? null
-      const bothDenied = details !== null && renewal === null && invoices === null
-        && details.renewalError === 'denied' && details.invoicesError === 'denied'
-      const bothUnavailable = details !== null && renewal === null && invoices === null
-        && ['unsupported', 'no-key'].includes(details.renewalError) && ['unsupported', 'no-key'].includes(details.invoicesError)
-      const note = (text, warning = false) => h('p', {
-        className: warning ? 'ogu-detail-note ogu-detail-warning' : 'ogu-detail-note', role: warning ? 'alert' : undefined,
-      }, text)
-      const line = (label, value) => [h('dt', { key: label + '-label' }, label), h('dd', { key: label + '-value' }, value)]
-      const section = (title, ...children) => children.length === 0 ? null : h('section', { className: 'ogu-detail-section' },
-        h('h3', null, title), h('div', { className: 'ogu-detail-panel' }, ...children))
-      const date = (iso) => formatDetailTime(iso, locale)
-      const money = (value, currency) => value === null ? null : formatMoney(value, currency, locale) || String(value)
-      const docLink = (href, label, key = label) => typeof href === 'string' && href.startsWith('https://')
-        ? h('a', { key, className: 'ogu-link', href, target: '_blank', rel: 'noreferrer noopener' }, label)
-        : null
-      const halted = renewal?.renewalStopped === true
-      const renewalFields = renewal === null ? [] : [
-        ...(halted
-          ? [line(t('endsCancelled'), renewal.accessEndsAt ? date(renewal.accessEndsAt) : t('unknown'))]
-          : [line(t('renewalDate'), renewal.termAt ? date(renewal.termAt) : t('unknown'))]),
-        ...(!halted && renewal.accessEndsAt && renewal.accessEndsAt !== renewal.termAt
-          ? [line(t('endsCancelled'), date(renewal.accessEndsAt))] : []),
-        line(t('autoRenew'), renewal.autoRenew === true ? t('on') : renewal.autoRenew === false ? t('off') : t('unknown')),
-        ...(renewal.nextAmount !== null
-          ? [line(t('scheduledAmount'), money(renewal.nextAmount.amount, renewal.nextAmount.currency) || t('unknown'))]
-          : halted || renewal.blocked ? [] : [line(t('scheduledAmount'), t('amountNotReturned'))]),
-        ...(renewal.discount !== null
-          ? [line(t('discount'), money(renewal.discount.amount, renewal.discount.currency) || t('unknown'))] : []),
-        ...(renewal.method === 'credit'
-          ? [line(t('paymentMethod'), t('payingWithCredit'))]
-          : renewal.method !== null ? [line(t('paymentMethod'), renewal.method)] : []),
-        ...(renewal.blocked
-          ? [line(t('renewalStatus'), t('renewalBlocked'))]
-          : renewal.renewalPending === true ? [line(t('renewalStatus'), t('pendingCharge'))] : []),
-        ...(renewal.retryAt ? [line(t('retryAt'), date(renewal.retryAt))] : []),
-      ]
-      const invoiceLinks = (row) => [
-        docLink(row.invoiceUrl, t('pastInvoice'), 'hosted'),
-        docLink(row.pdfUrl, t('pastReceipt'), 'pdf'),
-      ].filter(Boolean)
-      const history = invoices === null
-        ? note(detailsFieldError(details?.invoicesError ?? 'failed', t), true)
-        : invoices.entries.length === 0
-          ? note(invoices.invoiceNumberOnlyCount > 0 ? t('invoicesRenderScope') : t('noInvoices'))
-          : h(React.Fragment, null,
-            h('ul', { className: 'ogu-invoices' }, ...invoices.entries.map((row, index) => {
-              const amount = money(row.amount, row.currency)
-              const links = invoiceLinks(row)
-              const timing = row.paidAt
-                ? `${t('paidAt')} · ${date(row.paidAt)}${row.status && row.status !== 'paid' ? ` · ${row.status}` : ''}`
-                : `${t('statusLabel')} · ${row.status || t('unknown')}`
-              return h('li', { className: 'ogu-invoice', key: row.id || `${row.invoiceNumber || 'entry'}-${row.paidAt || 'undated'}-${index}` },
-                h('div', { className: 'ogu-invoice-main' },
-                  h('span', { className: 'ogu-invoice-amount' }, `${paymentLabel(row.purpose, t)} · ${amount || t('noAmount')}`),
-                  h('span', { className: 'ogu-invoice-time' }, timing),
-                  row.invoiceNumber ? h('span', { className: 'ogu-detail-note' }, t('invoiceNumber', { number: row.invoiceNumber })) : null,
-                ),
-                links.length === 0 ? null : h('div', { className: 'ogu-invoice-links' }, ...links))
-            })),
-            invoices.truncated ? note(t('invoicesTruncated', { count: invoices.entries.length })) : null,
-            invoices.invoiceNumberOnlyCount > 0 && invoices.entries.length > 0 ? note(t('invoicesRenderScope')) : null)
-      return h('dialog', {
-        ref: reference,
-        className: 'ogu-dialog',
+      React.useLayoutEffect(() => {
+        if (position === null || focusedRef.current) return
+        const popover = popoverRef.current
+        if (popover === null) return
+        focusedRef.current = true
+        popover.focus({ preventScroll: true })
+      }, [position])
+
+      React.useEffect(() => {
+        const onPointerDown = (event) => {
+          const target = event.target
+          const popover = popoverRef.current
+          if (popover !== null && target !== null && target !== undefined
+            && typeof popover.contains === 'function' && popover.contains(target)) return
+          // Only the control that owns this popover is exempt: its own click
+          // toggles the card. Pointer down on any other anchor closes this card
+          // first, so two popovers cannot be left open at once.
+          if (anchor !== null && target !== null && target !== undefined
+            && typeof anchor.contains === 'function' && anchor.contains(target)) return
+          onClose()
+        }
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') return
+          event.preventDefault()
+          event.stopPropagation()
+          const previous = anchor
+          if (previous !== null && typeof previous.focus === 'function') previous.focus()
+          onClose()
+        }
+        globalThis.document.addEventListener('pointerdown', onPointerDown, true)
+        globalThis.document.addEventListener('keydown', onKeyDown, true)
+        return () => {
+          globalThis.document.removeEventListener('pointerdown', onPointerDown, true)
+          globalThis.document.removeEventListener('keydown', onKeyDown, true)
+        }
+      }, [anchor, onClose])
+
+      const closeWithFocus = () => {
+        const previous = anchor
+        onClose()
+        if (previous !== null && typeof previous.focus === 'function') previous.focus()
+      }
+
+      const style = position === null
+        ? { left: 0, top: 0, visibility: 'hidden' }
+        : { left: `${position.left}px`, top: `${position.top}px`, maxHeight: `${position.maxHeight}px`, transformOrigin: position.transformOrigin, visibility: 'visible' }
+
+      const panel = h('div', {
+        ref: popoverRef,
+        className: 'ogu-pop',
+        role: 'dialog',
         'aria-labelledby': titleId,
-        onCancel: (event) => { event.preventDefault(); onClose() },
-        onClick: (event) => { if (event.target === event.currentTarget) onClose() },
-      }, h('div', { className: 'ogu-dialog-shell', onClick: (event) => { event.stopPropagation() } },
-        h('div', { className: 'ogu-dialog-header' },
-          h('h2', { id: titleId, className: 'ogu-dialog-title' }, t('details')),
-          h('button', { ref: closeButton, type: 'button', className: 'ogu-icon', 'aria-label': t('closeDetails'), title: t('closeDetails'), onClick: onClose }, '×')),
-        h('div', { className: 'ogu-dialog-body' },
-          note(details === null
-            ? (loading ? t('loadingDetails') : t('detailsNote'))
-            : t('detailUpdated', { time: date(details.fetchedAt) })),
-          state.detailsRefreshing ? note(t('refreshingDetails')) : null,
-          state.detailsError !== null ? note(detailsRequestError(state.detailsError, t), true) : null,
-          details === null ? null : bothDenied ? note(t('detailsDenied'), true)
-            : bothUnavailable ? note(t('consoleOnly'), true)
-            : h(React.Fragment, null,
-              section(t('renewal'),
-                renewal === null
-                  ? note(detailsFieldError(details?.renewalError ?? 'failed', t), true)
-                  : h(React.Fragment, null,
-                    h('dl', { className: 'ogu-fields' }, ...renewalFields),
-                    note(t('amountHint')),
-                    note(t('renewalHint')))),
-              section(t('payments'), note(t('paymentsHint')), history)),
-        ),
-        h('div', { className: 'ogu-dialog-footer' },
-          docLink(BILLING_URL, t('openDetailsLink')),
-          h('button', { type: 'button', className: 'ogu-button', onClick: onClose }, t('closeDetails')),
-        )))
+        'data-ogu-popover': 'true',
+        tabIndex: -1,
+        style,
+      },
+      h('div', { className: 'ogu-pop-head' },
+        h('span', { className: 'ogu-pop-mark' }, h(PieIcon)),
+        h('h2', { id: titleId, className: 'ogu-pop-title' }, 'OpenCode Go'),
+        renewal === null ? null : h('span', { className: 'ogu-pop-badge' }, t('subscriptionBadge')),
+        h('span', { className: 'ogu-pop-head-spacer' }),
+        h('a', {
+          className: 'ogu-pop-iconbtn', href: CONSOLE_URL, target: '_blank', rel: 'noreferrer noopener',
+          title: t('manageSubscription'), 'aria-label': t('manageSubscription'),
+        }, h(GearIcon))),
+      h('p', { className: plan.warn ? 'ogu-pop-plan ogu-pop-plan-warn' : 'ogu-pop-plan' },
+        h(CalendarIcon),
+        h('span', { className: 'ogu-pop-plan-text' }, plan.text)),
+      windows.length === 0
+        ? (busy || error !== null ? null : h('p', { className: 'ogu-pop-msg' }, t('empty')))
+        : h('div', { className: 'ogu-pop-windows' }, ...windows.map((window) => {
+          const remaining = Math.max(0, Math.min(100, 100 - window.percentUsed))
+          const shownRemaining = Math.round(remaining)
+          const tone = toneForRemaining(remaining)
+          const reset = resetCountdown(window.resetsAt, t, locale, now)
+          const amounts = window.used !== null && window.limit !== null
+            ? `${formatUsd(window.used, null, locale)} / ${formatUsd(window.limit, null, locale)}`
+            : null
+          const detail = [amounts, reset].filter(part => part !== null && part !== '').join(' · ')
+          return h('div', { className: 'ogu-pop-window', key: window.key },
+            h('div', { className: 'ogu-pop-window-head' },
+              h('span', { className: 'ogu-pop-window-name' }, window.name),
+              h('span', { className: `ogu-pop-remain ogu-tone-${tone}` }, t('remainingPercent', { percent: shownRemaining }))),
+            h('div', {
+              className: 'ogu-pop-track', role: 'progressbar', 'aria-label': window.name,
+              'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': shownRemaining,
+              'aria-valuetext': t('remainingPercent', { percent: shownRemaining }),
+            }, h('span', { className: `ogu-pop-fill ogu-tone-${tone}`, style: { width: `${remaining}%` } })),
+            detail === '' ? null : h('p', { className: 'ogu-pop-detail' }, detail))
+        })),
+      error === null ? null : h('div', { className: 'ogu-pop-error', role: 'alert' },
+        h('p', { className: 'ogu-pop-error-title' }, t('updateFailed')),
+        h('p', { className: 'ogu-pop-error-text' }, detailsErrorMessage(error, t))),
+      h('hr', { className: 'ogu-pop-sep' }),
+      h('div', { className: 'ogu-pop-foot' },
+        h('span', { className: 'ogu-pop-foot-text' },
+          busy ? h('span', { className: 'ogu-spinner', 'aria-hidden': true }) : null,
+          busy ? t('updatingStatus') : error !== null ? t('updateFailed') : updatedLabel(updatedIso, t, locale, now)),
+        h('span', { className: 'ogu-pop-foot-actions' },
+          h('button', {
+            type: 'button', className: 'ogu-pop-iconbtn', title: t('refreshNow'), 'aria-label': t('refreshNow'),
+            disabled: busy, onClick: () => { refresh() },
+          }, h(RefreshIcon)),
+          h('button', {
+            type: 'button', className: 'ogu-pop-iconbtn', title: t('closePopover'), 'aria-label': t('closePopover'),
+            onClick: closeWithFocus,
+          }, h(PowerIcon)))))
+      return portal(panel, globalThis.document.body)
     }
 
     /**
@@ -973,10 +1261,22 @@ window.__ModuleLoader__.load({
         : meters.filter((meter) => state.meters[meter.key] !== null && typeof state.meters[meter.key] === 'object')
       const available = rows.length > 0
       const busy = state.refreshing
-      const [detailsOpen, setDetailsOpen] = React.useState(false)
-      const openDetails = () => { setDetailsOpen(true); loadDetails?.() }
-      const disclosure = detailsOpen && (available || state.status === 'error')
-        ? h(DetailsDialog, { t, state, locale: formatWhen.locale?.(), onClose: () => { setDetailsOpen(false) } })
+      const [detailsAnchor, setDetailsAnchor] = React.useState(null)
+      const toggleDetails = (event) => {
+        const anchor = event.currentTarget
+        if (detailsAnchor === anchor) {
+          setDetailsAnchor(null)
+          return
+        }
+        setDetailsAnchor(anchor)
+        loadDetails?.()
+      }
+      const showDetails = detailsAnchor !== null
+      const disclosure = showDetails
+        ? h(UsagePopover, {
+          t, state, anchor: detailsAnchor, locale: formatWhen.locale?.(),
+          onClose: () => { setDetailsAnchor(null) }, refresh,
+        })
         : null
 
       const tooltip = available
@@ -1011,12 +1311,14 @@ window.__ModuleLoader__.load({
           title: tooltip,
         },
         h('style', { key: 'ogu-styles' }, CSS),
-        h('button', { type: 'button', className: 'ogu-brand ogu-trigger', title: t('openDetails'), 'aria-haspopup': 'dialog', 'aria-expanded': disclosure !== null, onClick: openDetails }, t('dockLabel')),
+        h('button', {
+          type: 'button', className: 'ogu-brand ogu-trigger', title: t('openDetails'), 'data-ogu-popover-anchor': 'true',
+          'aria-haspopup': 'dialog', 'aria-expanded': showDetails, onClick: toggleDetails,
+        }, t('dockLabel')),
         h('span', {
           className: state.status === 'error' ? 'ogu-message ogu-message-danger' : 'ogu-message',
           role: 'status',
         }, text === null ? t('errorUnknown') : text),
-        disclosure,
         failure === null || failure.consoleUrl === null
           ? null
           : h('a', {
@@ -1025,7 +1327,8 @@ window.__ModuleLoader__.load({
             target: '_blank',
             rel: 'noreferrer noopener',
           }, t('openConsole')),
-        button)
+        button,
+        disclosure)
       }
 
       return h('div', {
@@ -1036,8 +1339,8 @@ window.__ModuleLoader__.load({
       },
       h('style', { key: 'ogu-styles' }, CSS),
       h('button', {
-        type: 'button', className: 'ogu-trigger', title: t('openDetails'),
-        'aria-haspopup': 'dialog', 'aria-expanded': disclosure !== null, onClick: openDetails,
+        type: 'button', className: 'ogu-trigger', title: t('openDetails'), 'data-ogu-popover-anchor': 'true',
+        'aria-haspopup': 'dialog', 'aria-expanded': showDetails, onClick: toggleDetails,
       },
       h('span', { className: 'ogu-brand' }, t('dockLabel')),
       ...rows.map((meter) => {
@@ -1078,14 +1381,22 @@ window.__ModuleLoader__.load({
      */
     function UsageSection({ t, source, refresh, formatWhen, loadDetails }) {
       const state = useUsage(source)
-      const [detailsOpen, setDetailsOpen] = React.useState(false)
-      const openDetails = () => { setDetailsOpen(true); loadDetails?.() }
+      const [detailsAnchor, setDetailsAnchor] = React.useState(null)
       const meters = meterList(t)
       const rows = state.meters === null
         ? []
         : meters.filter((meter) => state.meters[meter.key] !== null && typeof state.meters[meter.key] === 'object')
       const summary = state.status === 'error' ? errorSummary(state.error, t) : null
-      const showDetails = detailsOpen && (rows.length > 0 || summary !== null)
+      const showDetails = detailsAnchor !== null
+      const toggleDetails = (event) => {
+        const anchor = event.currentTarget
+        if (detailsAnchor === anchor) {
+          setDetailsAnchor(null)
+          return
+        }
+        setDetailsAnchor(anchor)
+        loadDetails?.()
+      }
       const updated = state.fetchedAt === null ? null : formatWhen(state.fetchedAt)
       const origin = sourceLabel(state.credential, t)
       const busy = state.refreshing
@@ -1093,11 +1404,17 @@ window.__ModuleLoader__.load({
       return h('section', { className: 'ogu-section' },
         h('style', { key: 'ogu-styles' }, CSS),
         showDetails
-          ? h(DetailsDialog, { t, state, locale: formatWhen.locale?.(), onClose: () => { setDetailsOpen(false) } })
+          ? h(UsagePopover, {
+            t, state, anchor: detailsAnchor, locale: formatWhen.locale?.(),
+            onClose: () => { setDetailsAnchor(null) }, refresh,
+          })
           : null,
         h('h2', { className: 'ogu-title' }, t('nav')),
         h('p', { className: 'ogu-intro' }, t('intro')),
-        rows.length > 0 ? h('button', { type: 'button', className: 'ogu-button', 'aria-haspopup': 'dialog', 'aria-expanded': showDetails, onClick: openDetails }, t('openDetails')) : null,
+        rows.length > 0 ? h('button', {
+          type: 'button', className: 'ogu-button', 'data-ogu-popover-anchor': 'true',
+          'aria-haspopup': 'dialog', 'aria-expanded': showDetails, onClick: toggleDetails,
+        }, t('openDetails')) : null,
         summary === null || rows.length === 0 ? null : h('p', { className: 'ogu-stale-note' }, t('staleHint')),
         summary === null ? null : h('div', { className: 'ogu-error', role: 'alert' },
           h('p', { className: 'ogu-error-title' }, t('errorTitle')),

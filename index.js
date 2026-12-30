@@ -3,9 +3,9 @@
  *
  * The usage route reads the configured OpenCode Go API key from the row config,
  * DSH credential store, or launch environment — never from OpenCode's own
- * auth.json. The separate details route reads Console subscription and invoice
- * information only when the browser opens the billing dialog. The key never
- * reaches the browser.
+ * auth.json. The separate details route reads the Console subscription snapshot
+ * (window amounts, resets and renewal) only when the browser opens the popover.
+ * The key never reaches the browser.
  */
 
 export const name = 'opencode-go-usage'
@@ -16,12 +16,11 @@ const DETAILS_PATH = '/api/opencode-go/details'
 /** Official usage endpoint documented at https://opencode.ai/docs/console/go/#usage */
 const USAGE_URL = 'https://opencode.ai/inference/go/v1/usage'
 const CONSOLE_ORIGIN = 'https://opencode.ai'
-const USER_AGENT = 'dsh-opencode-go-usage/1.1'
+const USER_AGENT = 'dsh-opencode-go-usage/1.2'
 /** Meters the endpoint reports, in display order. */
 const METER_KEYS = ['rolling', 'weekly', 'monthly']
 /** Console's monetary unit: 1 currency unit = 1e8 microcents. */
 const MICROCENTS_PER_UNIT = 100_000_000
-const MAX_INVOICES = 20
 
 /** Credential-reference grammar the credential store accepts. */
 const CREDENTIAL_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/u
@@ -29,7 +28,7 @@ const CREDENTIAL_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/u
 const EMPTY_CONFIG = {}
 
 /**
- * Register the usage and billing-details channels while the Host owns Connection.
+ * Register the usage and subscription-details channels while the Host owns Connection.
  * A details failure is returned inside that route only; usage remains independent.
  * @param ctx - plugin context.
  * @param config - row config; every field is optional.
@@ -82,45 +81,47 @@ function readOptions(config) {
     apiKey: textOf(raw.apiKey),
     keyEnv: textOf(raw.keyEnv) || 'OPENCODE_GO_API_KEY',
     usageUrl: textOf(raw.usageUrl) || USAGE_URL,
-    invoiceLimit: raw.invoiceLimit === undefined
-      ? MAX_INVOICES
-      : boundedInt(raw.invoiceLimit, 5, 50, MAX_INVOICES),
     timeoutMs: positiveNumber(raw.timeoutMs, 15000),
     cacheMs: positiveNumber(raw.cacheMs, 20000),
   }
 }
 
+/** Console's status window names, mapped to the usage API's display keys. */
+const CONSOLE_WINDOW_KEYS = { rolling: 'fiveHour', weekly: 'week', monthly: 'month' }
+
 /**
- * Lazy Console reader. Only the documented OpenCode origin is queried, and only
- * when usageUrl still points at OpenCode: a key configured for a custom gateway
- * must never be forwarded to OpenCode's Console API.
+ * Lazy Console snapshot reader. Only the default OpenCode origin is queried, and
+ * only when usageUrl still points at OpenCode: a key configured for a custom
+ * gateway must never be forwarded to OpenCode's Console API.
  */
 function createDetailsReader(options, usage) {
   let cached = null
   let inflight = null
 
   async function load() {
-    if (options.usageUrl !== USAGE_URL) return detailsFailure('unsupported')
-    const credential = await usage.credential()
-    const query = `?limit=${encodeURIComponent(options.invoiceLimit)}`
-    const [planResult, billResult] = await Promise.all([
-      readConsole('/go/status', credential.key, options.timeoutMs),
-      readConsole(`/billing/invoices${query}`, credential.key, options.timeoutMs),
-    ])
-    const plan = planResult.ok && isObject(planResult.body) ? subscriptionDetails(planResult.body) : null
-    const renewal = plan?.recognized ? plan : null
-    const invoices = billResult.ok ? invoiceDetails(billResult.body, options.invoiceLimit) : null
-    const value = {
-      fetchedAt: new Date().toISOString(),
-      renewal,
-      renewalError: planResult.ok ? (renewal === null ? 'bad-response' : null) : planResult.reason,
-      invoices,
-      invoicesError: billResult.ok ? (invoices === null ? 'bad-response' : null) : billResult.reason,
-      invoiceLimit: options.invoiceLimit,
+    if (options.usageUrl !== USAGE_URL) {
+      throw usageError('unsupported', 'Subscription amounts are unavailable for a custom usage endpoint.', {})
     }
-    // One denied credential usually means the key lacks Console read permissions.
-    return value.renewalError === 'unauthorized' && value.invoicesError === 'unauthorized'
-      ? detailsFailure('denied') : value
+    const credential = await usage.credential()
+    const result = await readConsole('/go/status', credential.key, options.timeoutMs)
+    if (!result.ok) {
+      throw usageError(result.reason, `The OpenCode Console request failed (${result.reason}).`, {})
+    }
+    if (!isObject(result.body)) {
+      throw usageError('bad-response', 'The OpenCode Console returned an unexpected status payload.', {})
+    }
+    const body = result.body
+    const windows = consoleWindows(body)
+    const plan = subscriptionDetails(body)
+    const renewal = plan?.recognized ? plan : null
+    if (windows.length === 0 && renewal === null) {
+      throw usageError('bad-response', 'The Console status did not contain usage windows or subscription details.', {})
+    }
+    return {
+      fetchedAt: new Date().toISOString(),
+      windows,
+      renewal,
+    }
   }
 
   function read(force = false) {
@@ -128,8 +129,7 @@ function createDetailsReader(options, usage) {
     if (cached !== null && Date.now() - cached.at < options.cacheMs) return Promise.resolve(cached.value)
     if (inflight !== null) return force ? inflight.then(() => read(true)) : inflight
     inflight = load().then((value) => {
-      // Retry permissions and transient failures immediately; only cache complete reads.
-      if (value.renewalError === null && value.invoicesError === null) cached = { at: Date.now(), value }
+      cached = { at: Date.now(), value }
       return value
     }).finally(() => { inflight = null })
     return inflight
@@ -138,18 +138,7 @@ function createDetailsReader(options, usage) {
   return { read }
 }
 
-function detailsFailure(reason) {
-  return {
-    fetchedAt: new Date().toISOString(),
-    renewal: null,
-    renewalError: reason,
-    invoices: null,
-    invoicesError: reason,
-    invoiceLimit: 0,
-  }
-}
-
-/** Read a Console endpoint with the existing Host credential and a bounded timeout. */
+/** Read one Console endpoint using the configured Host credential and a bounded timeout. */
 async function readConsole(route, credential, timeoutMs) {
   try {
     const response = await requestWithTimeout(`${CONSOLE_ORIGIN}/console/api${route}`, {
@@ -157,16 +146,16 @@ async function readConsole(route, credential, timeoutMs) {
       headers: { authorization: `Bearer ${credential}`, accept: 'application/json', 'user-agent': USER_AGENT },
     }, timeoutMs)
     const { ok, status, bodyText } = response
+    if (!ok) {
+      if (status === 401) return { ok: false, reason: 'unauthorized' }
+      if (status === 403) return { ok: false, reason: 'forbidden' }
+      if (status === 404) return { ok: false, reason: 'unsupported' }
+      if (status === 429) return { ok: false, reason: 'rate-limited' }
+      return { ok: false, reason: 'failed' }
+    }
     let body
     try { body = JSON.parse(bodyText) } catch { return { ok: false, reason: 'bad-response' } }
-    if (ok) return { ok: true, body }
-    if (status === 401) return { ok: false, reason: 'unauthorized' }
-    if (status === 403) return { ok: false, reason: 'forbidden' }
-    if (status === 404) return { ok: false, reason: 'unsupported' }
-    if (status === 429) return { ok: false, reason: 'rate-limited' }
-    // Console has no stable public error-code contract. Do not relay arbitrary
-    // upstream error text, which may contain request details or echo the key.
-    return { ok: false, reason: 'failed' }
+    return { ok: true, body }
   } catch (error) {
     return { ok: false, reason: error?.code === 'timeout' ? 'timeout' : 'network' }
   }
@@ -179,6 +168,23 @@ function microCentsToAmount(value) {
   return value / MICROCENTS_PER_UNIT
 }
 
+/** Money amounts for the three Console windows, including the exact used/limit pair. */
+function consoleWindows(body) {
+  const access = isObject(body.access) ? body.access : {}
+  const meters = isObject(access.meters) ? access.meters : {}
+  const accessEndsAt = isoOrNull(access.endsAt)
+  return METER_KEYS.flatMap((key) => {
+    const meter = meters[CONSOLE_WINDOW_KEYS[key]]
+    if (!isObject(meter)) return []
+    const limit = microCentsToAmount(meter.limitMicroCents)
+    const used = microCentsToAmount(meter.usedMicroCents)
+    const resetsAt = isoOrNull(meter.resetsAt) ?? accessEndsAt
+    if (limit === null || used === null || resetsAt === null) return []
+    const percentUsed = limit > 0 ? Math.min(100, Math.max(0, (used / limit) * 100)) : (used > 0 ? 100 : 0)
+    return [{ key, percentUsed, resetsAt, used, limit }]
+  })
+}
+
 function subscriptionDetails(body) {
   const access = isObject(body.access) ? body.access : {}
   const failure = isObject(body.renewalFailure)
@@ -188,29 +194,23 @@ function subscriptionDetails(body) {
   const stopReason = textOf(body.renewalStopReason)
   const limitStopped = body.renewalLimitStopped === true
   const stopped = body.cancelAtPeriodEnd === true || stopReason !== '' || pausedAt !== null || limitStopped
-  const recognized = textOf(body.product) !== '' || accessEnds !== null || termEnds !== null || pausedAt !== null
+  // Match the reference client's plan signals, plus explicit renewal/pause state.
+  // A bare access window with usage meters is not enough to claim a renewal
+  // summary, but a cancellation flag or renewal failure is evidence of a plan.
+  const recognized = textOf(body.product) !== '' || termEnds !== null || isObject(body.renewalCheckout)
     || typeof body.cancelAtPeriodEnd === 'boolean' || typeof body.renewalPending === 'boolean'
-    || isoOrNull(body.renewalRetryAt) !== null || isObject(body.renewalCheckout)
-  const pending = typeof body.renewalPending === 'boolean' ? body.renewalPending : null
+    || failure || pausedAt !== null || stopReason !== '' || limitStopped
+    || isoOrNull(body.renewalRetryAt) !== null
   const accessEndsAt = accessEnds ?? termEnds ?? pausedAt
   const termAt = stopped || failure ? null : termEnds ?? accessEndsAt
-  const autoRenew = stopped ? false : typeof body.cancelAtPeriodEnd === 'boolean' ? true : null
-  const discountAmount = isObject(body.renewalDiscount) ? microCentsToAmount(body.renewalDiscount.amountMicroCents) : null
-  const discount = discountAmount === null ? null : { amount: discountAmount, currency: textOf(body.renewalCurrency) || null }
   return {
     recognized,
     accessEndsAt,
     termAt,
-    autoRenew,
+    renewalStopped: stopped,
     blocked: body.renewalLimitStopped === true || failure,
-    renewalPending: pending,
-    retryAt: isoOrNull(body.renewalRetryAt),
     // Only the Console's own renewal quote is evidence of the next charge.
     nextAmount: stopped || failure ? null : amountOf(body.renewalCheckout, body.renewalCurrency),
-    // A renewal discount is shown only when Console sends it; it is not an estimate.
-    discount,
-    method: textOf(body.paymentMethodKind) || null,
-    renewalStopped: stopped,
   }
 }
 
@@ -224,61 +224,8 @@ function amountOf(quote, fallbackCurrency) {
   return { amount: cents / 100, currency }
 }
 
-/** Console returns a list of invoice records; reject unknown envelopes rather than show an empty history. */
-function invoiceDetails(body, limit) {
-  const rows = Array.isArray(body) ? body : Array.isArray(body?.data) ? body.data : Array.isArray(body?.items) ? body.items : null
-  if (rows === null) return null
-  const entries = rows.map(invoiceRow).filter(row => row !== null)
-    .sort((a, b) => (Date.parse(b.paidAt) || 0) - (Date.parse(a.paidAt) || 0))
-  return {
-    entries: entries.slice(0, limit),
-    truncated: entries.length > limit,
-    invoiceNumberOnlyCount: rows.length - entries.length,
-  }
-}
-
-function invoiceRow(row) {
-  if (!isObject(row)) return null
-  const amount = microCentsToAmount(row.amountPaidMicroCents)
-    ?? (Number.isFinite(row.amountCents) && row.amountCents >= 0 ? row.amountCents / 100 : null)
-  if (amount === null) return null
-  return {
-    id: textOf(row.id) || null,
-    invoiceNumber: textOf(row.number) || textOf(row.invoiceNumber) || null,
-    purpose: textOf(row.purpose) || null,
-    amount,
-    currency: textOf(row.currency) || null,
-    status: textOf(row.status) || null,
-    paidAt: isoOrNull(row.paidAt),
-    invoiceUrl: cloudDocumentUrl(row.hostedInvoiceUrl, true),
-    pdfUrl: cloudDocumentUrl(row.invoicePdfUrl, false),
-  }
-}
-
-/** Only emit links to Invoice/Receipt documents controlled by OpenCode or Stripe. */
-function cloudDocumentUrl(value, invoice) {
-  if (typeof value !== 'string') return null
-  try {
-    const url = new URL(value)
-    if (url.protocol !== 'https:' || url.username !== '' || url.password !== '') return null
-    if (url.hostname === 'opencode.ai' && !url.port && /^\/console\/(?:invoices?|receipts?|billing(?:\/invoices?)?)(?:\/|$)/u.test(url.pathname)) return url.href
-    if (url.hostname === 'stripe.com' || url.hostname.endsWith('.stripe.com')) {
-      const allowed = invoice
-        ? /^\/(?:invoice|i|receipt)\/|^\/invoice\/[^/]+\/pdf$/u
-        : /^\/(?:invoice|i|receipt)\/.*pdf$/u
-      return allowed.test(url.pathname) ? url.href : null
-    }
-    return null
-  } catch { return null }
-}
-
 function isObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-
-function boundedInt(value, min, max, fallback) {
-  const number = Number(value)
-  return Number.isInteger(number) && number >= min && number <= max ? number : fallback
 }
 
 /**

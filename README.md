@@ -1,44 +1,54 @@
 # OpenCode Go 用量
 
-[OpenCode Go 用量](https://github.com/Figggggggg/opencode-go-usage)是由 OpenCode Go 的用量接口驱动的 DeepSeek Harness（DSH）插件。它显示订阅的 **5 小时滚动窗口、每周窗口和每月额度**，并可点击 **Go 用量** 打开账单详情弹窗，不依赖 OpenCode 客户端。
+[OpenCode Go 用量](https://github.com/Figggggggg/opencode-go-usage)是由 OpenCode Go 用量接口驱动的 DeepSeek Harness（DSH）插件。它显示订阅的 **5 小时滚动窗口、每周窗口和每月额度**；点击输入框下方的 **Go 用量** 或设置中的查看按钮，会在点击处上方展开一张非模态摘要浮层，集中显示续费日、剩余比例、已用/额度金额和重置倒计时，不依赖 OpenCode 客户端。
 
 ## 版本与兼容范围
 
-- **当前版本：`v1.1.0`**，对应 `package.json` 的 `1.1.0`。[GitHub Release](https://github.com/Figggggggg/opencode-go-usage/releases/tag/v1.1.0) 提供免构建压缩包；标签是 GitHub 发布标识，不带 `v` 才是清单的版本号。
-- **DSH 兼容范围：`^0.4.0-rc.2`**，与 `package.json` 的 `engines.dsh` 一致。验证记录见 [v1.1.0](https://github.com/Figggggggg/opencode-go-usage/releases/tag/v1.1.0)；由于 DSH 按预发布规则匹配 `^`，范围包括 `0.4.0` 的预发布和补丁版本以及 `0.4.x`，以安装时的检查结果为准；不保证未测试的候选、补丁或预发布版本。`0.4.1-alpha.1` 不满足范围；较旧版本或不满足范围的版本需要 DSH 的版本豁免才能加载，但不受支持。主要需求是 DSH **Web GUI** 及其 `conversation.composer.dock`、`settings.section` 插槽。
-- **运行依赖**：无需构建插件，不需要安装插件的第三方 npm 依赖。使用 DSH 自带的 Web 运行时和 React，不调用 DSH 内部模块；仅需能从本地 Host 访问 OpenCode 的 HTTPS 接口。
+- **当前版本：`v1.2.0`**，对应 `package.json` 的 `1.2.0`。[GitHub Release](https://github.com/Figggggggg/opencode-go-usage/releases/tag/v1.2.0) 提供免构建压缩包；标签是 GitHub 发布标识，不带 `v` 才是清单的版本号。
+- **DSH 兼容范围：`^0.4.0-rc.2`**，与 `package.json` 的 `engines.dsh` 一致。验证记录见 [v1.2.0](https://github.com/Figggggggg/opencode-go-usage/releases/tag/v1.2.0)；由于 DSH 按预发布规则匹配 `^`，范围包括 `0.4.0` 的预发布和补丁版本以及 `0.4.x`，以安装时的检查结果为准；不保证未测试的候选、补丁或预发布版本。`0.4.1-alpha.1` 不满足范围；较旧版本或不满足范围的版本需要 DSH 的版本豁免才能加载，但不受支持。主要需求是 DSH **Web GUI** 及其 `conversation.composer.dock`、`settings.section` 插槽。
+- **运行依赖**：无需构建插件，不需要安装插件的第三方 npm 依赖。使用 DSH 自带的 Web 运行时、React 与 `react-dom`（标准共享模块），不调用 DSH 内部模块；仅需能从本地 Host 访问 OpenCode 的 HTTPS 接口。
 
-## 显示位置
+## 显示位置与交互
 
-- **消息输入框下方**：紧凑的用量条，显示三个百分比；悬停可查看重置时间，↻ 按钮强制刷新。**点击整条用量条（「Go 用量」文字和三个用量指标）会打开账单详情弹窗。**
-- **设置 › OpenCode Go**：完整页面，显示各窗口的进度、是否存在限流标记、重置时间、上次更新时间、密钥来源和刷新按钮；**点击「查看账单详情」打开同一弹窗**。弹窗支持点击遮罩、`Esc` 或关闭按钮退出。
+- **消息输入框下方**：紧凑的用量条，显示三个百分比；悬停可查看重置时间，↻ 按钮强制刷新。**点击整条用量条（「Go 用量」文字和三个用量指标）会展开摘要浮层。**
+- **设置 › OpenCode Go**：完整页面，显示各窗口的进度、限流标记、重置时间、上次更新时间、密钥来源和刷新按钮；**点击「查看详情」展开同一张浮层**。
+- **浮层**：没有全屏遮罩，也不是系统弹窗。它从触发控件上方展开并与其水平居中对齐；若上方空间不足，会翻到控件下方，并始终夹在视口内。点击浮层外、按 `Esc`、再点一次触发控件或点击右下角电源图标都会关闭；按 `Esc` 或点击电源图标关闭后焦点回到触发控件，点击外部时焦点交给被点击的目标。右下角 ↻ 会强制刷新用量与已加载的详情。右上角齿轮打开 OpenCode Console 的 Go 管理页。
+- **键盘与辅助**：浮层为带可访问名称的非模态 `role="dialog"`，打开后焦点移入浮层；三个进度条有 `progressbar` 语义与当前值；尊重 `prefers-reduced-motion`。
 
-两个界面的**用量**共用一份数据。只要有界面挂载，可见时约每 60 秒获取一次；页面隐藏时暂停。密钥被拒、无 Go 订阅或无密钥时改为每 5 分钟重试。Host 把成功用量缓存 20 秒并合并并发请求，因此两个界面不会同时拉两次。没有可显示的数据时用量条隐藏；未配置密钥时隐藏并保留设置页的配置指引。
+两个界面共用一份用量数据。只要有界面挂载，页面可见时约每 60 秒获取一次；页面隐藏时暂停。密钥被拒、无 Go 订阅或无密钥时改为每 5 分钟重试。Host 对成功用量缓存 20 秒并合并并发请求。未配置密钥或尚无可显示的数据时用量条收起，并保留设置页的配置指引；用量请求失败时保留可点击的触发入口和简短错误说明。详情仅在打开浮层时读取，不影响用量百分比的加载。
 
-## 账单详情弹窗
+## 浮层内容
 
-打开弹窗时才获取账单信息，不影响用量百分比的加载；关闭弹窗后再次打开会重新请求 Host（成功结果可能来自其 20 秒缓存）；点击用量区或设置页的刷新按钮会强制刷新用量与已加载的账单信息。
+![深色主题下的 OpenCode Go 用量浮层](docs/popover.png)
+
+按参考布局，从上到下依次是标题行、续费摘要、三个用量窗口、错误提示（如有）、分隔线和页脚。
 
 | 显示项 | 数据来源与含义 |
 | --- | --- |
-| 下次续费日期、到期时间 | Console 的订阅状态（`access.endsAt`、`termEndsAt`）。这里的续费日与 5 小时/周/月用量的重置时间不是同一个概念。取消续费或续费异常时显示对应的到期/处理状态，不显示下一笔应扣款。 |
-| 应扣金额、续费抵扣 | Console 在订阅状态中返回 `renewalCheckout.amountCents`（当前实现读取的字段）时显示应扣金额，带币种与小数；存在 `renewalDiscount` 时显示抵扣。二者均**只按接口返回展示**，不按套餐标价推算。接口未返回时显示“OpenCode 未提供”。 |
-| 付款方式、自动续费、续费重试 | 来自 Console 订阅状态的只读字段，包括 Credit 付款、续费处理中和重试日期。 |
-| 支付与充值记录 | Console 的账单记录（`/console/api/billing/invoices`）：按支付时间倒序显示最近 20 条含金额的记录，包括用途、金额与币种、支付/状态时间、发票号；存在发票或收据链接时提供「查看发票」「下载收据」。余额充值（Credit top-up）和 Go 套餐续费都可能出现在此列表。 |
-| 空的历史记录 | 如果 Console 返回空列表，就显示没有账单记录，而不是 `$0.00`；如果只返回没有金额的发票引用，会提示这部分未显示，并在弹窗底部给出 OpenCode Console 入口。 |
+| 蓝色饼图、`OpenCode Go`、`订阅` 徽标 | 标题固定为 `OpenCode Go`；只有 Console 返回可识别的订阅信息（`product`、`termEndsAt`、`renewalCheckout`，或取消、暂停、续费失败等状态字段）时才显示「订阅」徽标。 |
+| `下次续费 1月15日 · $10.00` | 续费日来自 Console 的 `termEndsAt`。金额仅在 Console 返回 `renewalCheckout.amountCents` 与币种时显示；不按套餐标价推算。取消续费时显示「将于…到期」；续费被阻止或失败时显示「续费需要处理」；这些状态不显示下一笔金额。 |
+| 数据来源行 | 没有可识别的订阅摘要（包括仅用 API Key 取用量）时显示「数据来源：Go API Key」，不显示订阅徽标。 |
+| `5 小时` / `本周` / `本月` | 三个窗口的固定顺序与名称。 |
+| `剩余 45%` | 由 Console 的已用量 / 额度推导：`剩余 = 100 − used / limit × 100`；只在显示时四舍五入。剩余 `< 20%` 为红色，`< 50%` 为橙色，其余为绿色。 |
+| 进度条 | 填充比例是**剩余**份额，不是已用份额；颜色与左侧剩余文字一致。 |
+| `$6.56 / $12.00 · 1 小时 25 分后重置` | 金额来自 `usedMicroCents` 与 `limitMicroCents`（1 单位 = 1e8 microcents），按 USD 显示为 `$x.xx`。重置倒计时来自 `resetsAt`（缺失时可用 `access.endsAt`）：≤0 为「即将重置」；小于 24 小时显示 `X 小时 Y 分`；24–36 小时显示 `X 天 Y 小时`；≥36 小时显示具体日期时间。 |
+| 底部分隔线与 `更新于 刚刚` | 详情成功读取后显示相对时间：<1 分钟「刚刚」、<1 小时 `X 分钟前`、<24 小时 `X 小时前`，否则显示日期。加载中显示转圈与「正在更新…」；失败时显示「更新失败」。 |
+| 刷新 / 电源图标 | 刷新按钮禁用状态与加载状态一致；电源按钮关闭浮层。 |
+
+**窗口缺失时的回退**：如果 Console 没有返回某个窗口，或返回的金额/窗口结构不完整，该行会回退到用量接口提供的百分比和重置时间，仍以「剩余」比例与进度条显示，但不显示金额。这样 Console 权限变化不会让已有的用量信息消失。某个窗口和续费信息都不可用时，浮层会显示错误说明，并仍提供回退行。
 
 **数据来源与限制**
 
-- 用量百分比来自 `GET https://opencode.ai/inference/go/v1/usage`；续费与支付详情来自 OpenCode Console 的只读接口 `GET https://opencode.ai/console/api/go/status` 和 `GET https://opencode.ai/console/api/billing/invoices`，使用同一个 DSH 中配置的 OpenCode Go API Key。控制台接口不是公开、稳定的版本化契约；本页列出的字段名、单位和含义来自当前公开的 Console 页面脚本与接口行为整理，尚未用真实付费账户逐字段验收，OpenCode 更新后可能变成“未提供”或触发部分不可用提示。页面在缺失或格式不符时会明确说明，不会猜测金额、不会把重置日期当成续费日期。
-- 仅当 `usageUrl` 保持默认 OpenCode 地址时才查询 Console 详情；如果 `usageUrl` 指向自定义网关，账单详情会显示不支持，绝不会把自定义网关的密钥转发给 OpenCode Console。
-- 如果密钥没有读取 Console 的权限（例如仅推理权限的受限密钥），订阅或账单部分可能显示不可用，而用量百分比仍可用；请在 OpenCode Console 查看完整信息。
-- 发票/收据链接只接受指向 OpenCode 或 Stripe 的发票、收据文档 URL；其它或格式异常的 URL 不展示。插件不发送付款、取消订阅或修改账户状态的请求，全部为 `GET` 读取。
-- 普通浏览器仅从 DSH Host 获取整理后的字段，收不到 API Key、原始上游响应或付款人信息。用法数据仅在打开弹窗时按需查询，不在每个 60 秒轮询中请求 Console。
+- 用量百分比来自 `GET https://opencode.ai/inference/go/v1/usage`；续费摘要、三个窗口的金额和重置时间来自 OpenCode Console 的只读接口 `GET https://opencode.ai/console/api/go/status`，使用同一个在 DSH 中配置的 OpenCode Go API Key。**不再请求账单/发票接口，也不在浮层中显示支付或充值记录**；这些信息请在 OpenCode Console 查看。
+- Console 接口不是公开、稳定的版本化契约。本页列出的字段名、单位和含义来自当前公开的 Console 页面脚本与接口行为整理，**尚未用真实付费账户逐字段验收**；OpenCode 更新后，某些账号或受限密钥可能拿不到这些字段，界面会明确提示或回退，用量百分比仍可单独使用。
+- 仅当 `usageUrl` 保持默认 OpenCode 地址时才查询 Console 详情；如果 `usageUrl` 指向自定义网关，浮层会显示不支持读取订阅金额，绝不会把自定义网关的密钥转发给 OpenCode Console。
+- 浮层中的详情失败与用量失败相互隔离：Console 请求失败不会清空已有的用量百分比。失败时会显示本地化错误说明，不展示上游原始错误或密钥。若此前已成功读取详情，刷新失败时会保留上次成功的详情快照并明确显示「更新失败」；不会把新的用量百分比与旧金额混在同一条窗口里，下次成功刷新后再替换。
+- 普通浏览器只从 DSH Host 获取整理后的字段，收不到 API Key、原始上游响应或账户信息。插件只发送 `GET` 请求，不发送付款、取消订阅或修改账户状态的请求。
 
 ## 安装（DSH）
 
 1. 先确认 DSH 版本：在终端运行 `dsh --version`。支持范围是 `^0.4.0-rc.2`；发布包的解压目录和仓库中没有需要运行的构建脚本。
-2. 在 GitHub 的 [v1.1.0 Release](https://github.com/Figggggggg/opencode-go-usage/releases/tag/v1.1.0) 下载 `opencode-go-usage-1.1.0.tar.gz`，解压；也可以在 Git 中检出标签后使用源码目录。发布包顶层只有一个 `opencode-go-usage/` 目录。GitHub 自动附带的 Source code 压缩包是另一份产物。
+2. 在 GitHub 的 [v1.2.0 Release](https://github.com/Figggggggg/opencode-go-usage/releases/tag/v1.2.0) 下载 `opencode-go-usage-1.2.0.tar.gz`，解压；也可以在 Git 中检出标签后使用源码目录。发布包顶层只有一个 `opencode-go-usage/` 目录。GitHub 自动附带的 Source code 压缩包是另一份产物。
 3. 在 DSH 的 **Plugins › Add plugin** 中选择解压后的 `opencode-go-usage` 目录。只安装该目录本身，不要选择压缩包或上一层 `Downloads`。如果当前页面提示需要重启或激活，按提示操作，然后确认插件已启用。若 DSH 提供了确认该插件可信任的界面，请先阅读源码再授权；安装脚本在本插件中不是必需步骤。
 4. 首次使用请看下一节配置 **自己的** API Key。其他用户不需要安装 OpenCode 客户端，也不需要复制作者的配置文件。如果你已有本地插件目录，更新时要替换为新目录或先移除旧版本，避免同一插件出现两份。
 
@@ -81,22 +91,21 @@ Host 按下面的顺序解析密钥：
 | --- | --- | --- |
 | `apiKey` | 未设置 | 显式 API Key，优先于其它来源 |
 | `keyEnv` | `OPENCODE_GO_API_KEY` | 在 DSH 凭据存储或启动环境中查找的引用名 |
-| `usageUrl` | `https://opencode.ai/inference/go/v1/usage` | 用量接口地址；自定义部署才需要调整。改动后账单详情不可用 |
-| `invoiceLimit` | `20` | 弹窗请求的付款/充值记录条数；有效范围 5–50，无效值回退到 20 |
-| `timeoutMs` | `15000` | Host 获取数据的超时（毫秒）；用量和账单请求分别计时 |
-| `cacheMs` | `20000` | Host 缓存成功结果的时间（毫秒）；用量与账单分别缓存 |
+| `usageUrl` | `https://opencode.ai/inference/go/v1/usage` | 用量接口地址；自定义部署才需要调整。改动后不读取 Console 的续费与金额详情 |
+| `timeoutMs` | `15000` | Host 请求 OpenCode 的超时（毫秒）；用量与详情请求分别计时 |
+| `cacheMs` | `20000` | Host 缓存成功结果的时间（毫秒）；用量与详情分别缓存。失败不缓存，下次重新打开或刷新会重试 |
 
 - **未配置 Key**：确认引用名一致，且凭据绑定的是 DSH Host。插件不会读取 `~/.local/share/opencode/auth.json`、`account.json` 或其它 OpenCode 客户端凭据文件。
 - **401 Key 被拒/403 当前工作区无有效 Go 订阅**：按对应提示检查密钥、工作区和订阅。其它 403 不一定代表没有订阅。
-- **连接、解析或限额状态异常**：检查 Host 到 `opencode.ai` 的网络、接口响应和工作区。刷新失败时保留上次成功的界面读数并显示错误；刷新不会触发上游立即重新统计。
-- 用量接口的 401/403 会显示在用量区；账单弹窗中的失败单独显示，不会清空已有的用量百分比。账单接口被拒时，弹窗提示不可用且保留 Console 入口。
-- Host 注册两个只读路由：`GET /api/opencode-go/usage`（用量）与 `GET /api/opencode-go/details`（按需账单），均放在 DSH 需要会话鉴权的 `/api` 通道上；浏览器必须已登录该 DSH 实例。Host 向 OpenCode 请求时携带的是 **Host 上的** `Authorization: Bearer <你的 API Key>`。密钥不发给浏览器或 GitHub；公开仓库不包含个人 API Key。
+- **连接、解析或限额状态异常**：检查 Host 到 `opencode.ai` 的网络、接口响应和工作区。刷新失败时保留上次成功的用量读数并显示错误；刷新不会触发上游立即重新统计。
+- **浮层提示 Console 未授权/不可用**：该密钥可能只有推理权限，或 Console 接口未返回所需字段。浮层会保留用量回退行，使用右上角齿轮进入 OpenCode Console 查看订阅与金额。
+- Host 注册两个只读路由：`GET /api/opencode-go/usage`（用量）与 `GET /api/opencode-go/details`（按需详情），均放在 DSH 需要会话鉴权的 `/api` 通道上；浏览器必须已登录该 DSH 实例。Host 向 OpenCode 请求时携带的是 **Host 上的** `Authorization: Bearer <你的 API Key>`。密钥不发给浏览器或 GitHub；公开仓库不包含个人 API Key。
 
 ## 从源码阅读
 
 发布历史与验证记录见 [CHANGELOG.md](CHANGELOG.md)。
 
-- `index.js`：Host 端，密钥解析、用量与账单的 HTTPS 请求、字段过滤和转换、缓存及两个内部只读路由。
-- `client.js`：浏览器端，用量条、设置页、账单弹窗、共享刷新逻辑和中英文本地化。
+- `index.js`：Host 端，密钥解析、用量与 Console 详情的 HTTPS 请求、字段过滤和转换、缓存及两个内部只读路由。
+- `client.js`：浏览器端，用量条、设置页、锚定浮层（通过 React Portal 挂到 `document.body`，避免被输入区裁剪）、共享刷新逻辑和中英文本地化。
 - `cordis.patch.yml`、`locale/`、`docs/`、`icon.svg`：安装补丁、中英文本地化和详情图像。
 - 没有测试或构建脚本随插件分发；兼容性验证记录见对应版本的 GitHub Release。
