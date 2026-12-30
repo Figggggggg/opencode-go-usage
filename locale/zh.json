@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "OpenCode Go 用量",
-    "description": "显示 OpenCode Go 订阅的用量情况——5 小时滚动窗口、每周窗口和每月额度——在消息输入框下方显示一条紧凑的用量条，并在设置中提供完整页面。使用你在 DSH 中配置的 OpenCode Go API Key（本插件配置、DSH 凭据库或环境变量 OPENCODE_GO_API_KEY），有界面可见时由 Host 每分钟向 opencode.ai/inference/go/v1/usage 查询一次；不会读取其他客户端的凭据文件。用量条位于输入框下方，完整页面位于「设置 › OpenCode Go」。停用插件即停止全部请求。",
+    "description": "显示 OpenCode Go 订阅的用量情况——5 小时滚动窗口、每周窗口和每月额度——在消息输入框下方显示一条紧凑的用量条，并在设置中提供完整页面。使用你在 DSH 中配置的 OpenCode Go API Key（本插件配置、DSH 凭据库或环境变量 OPENCODE_GO_API_KEY），有界面可见时由 Host 每分钟向 opencode.ai/inference/go/v1/usage 查询一次；不会读取其他客户端的凭据文件。点击输入框下方的整条用量条或「设置 › OpenCode Go」中的「查看账单详情」可查看续费与支付记录；账单仅在打开弹窗时读取，部分密钥或账号可能无法获取。停用插件即停止全部请求。",
     "detail": "docs/DETAIL.zh.md"
   }
 }

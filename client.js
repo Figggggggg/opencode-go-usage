@@ -8,10 +8,12 @@ window.__ModuleLoader__.load({
     const NS = 'opencodeGoUsage'
     /** Authenticated Host route served by the plugin's Host half, below the page's base URL. */
     const USAGE_ROUTE = 'api/opencode-go/usage'
+    const DETAILS_ROUTE = 'api/opencode-go/details'
     /** Deadline for one usage request; the Host gives up on its own request after 15 s. */
     const REQUEST_TIMEOUT_MS = 25000
     /** How often visible usage is repolled while a surface is mounted. */
     const REFRESH_MS = 60000
+    const BILLING_URL = 'https://opencode.ai/console'
     /** Meters, in display order, with the payload keys the Host reports. */
     const METERS = [
       { key: 'rolling', name: 'window5h', short: 'short5h' },
@@ -49,7 +51,7 @@ window.__ModuleLoader__.load({
         errorTimeout: 'The usage request timed out.',
         errorTransport: 'The Harness Host route is unavailable.',
         errorTitle: 'Usage unavailable',
-        openConsole: 'Open the console',
+        openConsole: 'Open the Console',
         keySource: 'Key from {source}',
         sourceConfig: 'the plugin config',
         sourceEnv: 'OPENCODE_GO_API_KEY',
@@ -59,6 +61,57 @@ window.__ModuleLoader__.load({
         refreshing: 'Refreshing…',
         staleHint: 'Showing the last successful result; this refresh failed.',
         empty: 'No usage meters were reported.',
+        details: 'Billing details',
+        loadingDetails: 'Loading billing details…',
+        refreshingDetails: 'Refreshing billing details…',
+        openDetails: 'View billing details',
+        closeDetails: 'Close billing details',
+        detailsNote: 'Subscription and payment information comes from the OpenCode Console. Missing fields are not treated as zero.',
+        renewal: 'Subscription & next charge',
+        renewalHint: 'Renews when the paid term ends; this is not the monthly usage reset.',
+        renewalDate: 'Next renewal date',
+        endsCancelled: 'Access ends',
+        autoRenew: 'Auto-renewal',
+        on: 'On',
+        off: 'Off (access continues until paid term ends)',
+        renewalBlocked: 'Needs attention',
+        renewalStatus: 'Renewal charge',
+        pendingCharge: 'Pending',
+        retryAt: 'Next renewal retry',
+        scheduledAmount: 'Next charge',
+        amountNotReturned: 'Not reported by OpenCode',
+        amountHint: 'Only displayed when Console reports an upcoming checkout amount. List prices and usage-meter amounts are not billing charges.',
+        discount: 'Renewal discount',
+        paymentMethod: 'Payment method',
+        payingWithCredit: 'Credit (deducted at renewal)',
+        payments: 'Payment & top-up history',
+        paymentsHint: 'Console invoice and payment records; subscription renewals and credit top-ups may both appear here.',
+        paidAt: 'Paid at',
+        statusLabel: 'Status',
+        invoiceNumber: 'Invoice {number}',
+        pastInvoice: 'View invoice',
+        pastReceipt: 'Download receipt',
+        noInvoices: 'No invoice or payment records returned by Console.',
+        invoicesTruncated: 'Showing the first {count} billing records.',
+        invoicesRenderScope: 'The API returns another billing record format for some plan payments (often credit invoices with only an invoice number). Those are not rendered here; open the Console for the complete list.',
+        noAmount: 'Amount not provided',
+        detailUpdated: 'Billing information updated: {time}',
+        consoleOnly: 'Detailed billing is unavailable in this configuration. View it in OpenCode Console.',
+        detailsDenied: 'The Console endpoints rejected this key for subscription or billing details. Usage percentages remain available.',
+        detailsForbidden: 'This key or workspace is not allowed to read these billing details.',
+        detailsRateLimited: 'Console rate-limited the billing request. Try again later.',
+        detailsInvalid: 'Console returned billing data in an unexpected format.',
+        unknown: 'Not provided',
+        paymentCredit: 'Credit top-up',
+        paymentRecord: 'Payment record',
+        paymentGo: 'Go subscription',
+        paymentRenewal: 'Go renewal',
+        paymentUpgrade: 'Go upgrade',
+        paymentAutoTopup: 'Automatic top-up',
+        detailsTimeout: 'The Console request timed out.',
+        detailsNetwork: 'The Host could not reach the Console.',
+        detailsFailed: 'The Console request failed.',
+        openDetailsLink: 'Open OpenCode Console',
       },
       zh: {
         nav: 'OpenCode Go',
@@ -89,7 +142,7 @@ window.__ModuleLoader__.load({
         errorTimeout: '用量请求超时。',
         errorTransport: '宿主机的用量接口不可用。',
         errorTitle: '用量不可用',
-        openConsole: '打开控制台',
+        openConsole: '打开 OpenCode Console',
         keySource: '密钥来源：{source}',
         sourceConfig: '插件配置',
         sourceEnv: 'OPENCODE_GO_API_KEY',
@@ -99,6 +152,57 @@ window.__ModuleLoader__.load({
         refreshing: '刷新中…',
         staleHint: '显示上次成功获取的结果；本次刷新失败。',
         empty: '接口未返回用量数据。',
+        details: '账单详情',
+        loadingDetails: '正在获取账单详情…',
+        refreshingDetails: '正在刷新账单详情…',
+        openDetails: '查看账单详情',
+        closeDetails: '关闭账单详情',
+        detailsNote: '订阅和账单信息取自 OpenCode Console；未获取的字段不会当作零金额。',
+        renewal: '订阅与续费',
+        renewalHint: '这里显示当前付费周期的续费时间，不是每月用量重置时间。',
+        renewalDate: '下次续费日期',
+        endsCancelled: '到期时间',
+        autoRenew: '自动续费',
+        on: '开启',
+        off: '关闭（已付费周期结束后停止）',
+        renewalBlocked: '需要处理',
+        renewalStatus: '续费扣款',
+        pendingCharge: '处理中',
+        retryAt: '下次续费重试',
+        scheduledAmount: '应扣金额',
+        amountNotReturned: 'OpenCode 未提供',
+        amountHint: '只有 Console 提供了下一笔结账金额才会显示；套餐标价与用量额度不等同于实际扣款。',
+        discount: '续费抵扣',
+        paymentMethod: '付款方式',
+        payingWithCredit: 'Credit（续费时从工作区余额扣除）',
+        payments: '支付与充值记录',
+        paymentsHint: '取自 Console 的发票与支付记录，订阅续费及工作区余额充值均可能包含在内。',
+        paidAt: '支付时间',
+        statusLabel: '状态',
+        invoiceNumber: '发票 {number}',
+        pastInvoice: '查看发票',
+        pastReceipt: '下载收据',
+        noInvoices: 'Console 未返回可用的发票或支付记录。',
+        invoicesTruncated: '仅显示最近的 {count} 条账单记录。',
+        invoicesRenderScope: '部分套餐支付的账单是另一种记录格式（例如含发票号但无 JSON 的 credit invoice），这里未显示；请在 Console 查看完整列表。',
+        noAmount: '未提供金额',
+        detailUpdated: '账单信息更新于 {time}',
+        consoleOnly: '当前配置不支持读取账单详情，请在 OpenCode Console 中查看。',
+        detailsDenied: 'Console 的订阅或账单接口未接受当前密钥，用量百分比仍可使用。',
+        detailsForbidden: '当前密钥或工作区无权读取这些账单详情。',
+        detailsRateLimited: 'Console 对账单请求限流，请稍后重试。',
+        detailsInvalid: 'Console 返回的账单数据格式与预期不符。',
+        unknown: '未提供',
+        paymentCredit: '余额充值',
+        paymentRecord: '支付记录',
+        paymentGo: 'Go 订阅',
+        paymentRenewal: 'Go 续费',
+        paymentUpgrade: 'Go 套餐升级',
+        paymentAutoTopup: '自动充值',
+        detailsTimeout: 'Console 请求超时。',
+        detailsNetwork: 'Host 无法连接 Console。',
+        detailsFailed: 'Console 请求失败。',
+        openDetailsLink: '打开 OpenCode Console',
       },
     }
 
@@ -277,18 +381,91 @@ window.__ModuleLoader__.load({
       .ogu-empty { font-size: 13px; color: var(--dsw-alias-label-secondary); }
       .ogu-hint { font-size: 12px; color: var(--dsw-alias-label-secondary); }
       .ogu-stale-note { margin: 0; font-size: 12px; color: var(--dsw-alias-state-warn-primary); }
+      .ogu-trigger {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        border: 0;
+        border-radius: 5px;
+        padding: 2px 4px;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      .ogu-trigger:hover { background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); }
+      .ogu-trigger:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
+      .ogu-dialog {
+        width: min(580px, calc(100vw - 32px));
+        max-height: min(90vh, 760px);
+        padding: 0;
+        overflow: hidden;
+        border: 0.5px solid var(--dsw-alias-border-l2);
+        border-radius: 14px;
+        background: var(--dsw-alias-bg-layer-1);
+        color: var(--dsw-alias-label-primary);
+      }
+      .ogu-dialog::backdrop { background: rgba(0, 0, 0, 0.44); }
+      .ogu-dialog-shell { display: flex; flex-direction: column; max-height: min(90vh, 760px); font: inherit; font-size: 13px; line-height: 1.55; }
+      .ogu-dialog-header, .ogu-dialog-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 16px 20px;
+      }
+      .ogu-dialog-header { border-bottom: 0.5px solid var(--dsw-alias-border-l1); }
+      .ogu-dialog-title { margin: 0; font-size: 16px; line-height: 1.4; font-weight: 600; }
+      .ogu-dialog-body { display: flex; flex-direction: column; gap: 18px; padding: 16px 20px; overflow: auto; overscroll-behavior: contain; }
+      .ogu-detail-section h3 { margin: 0 0 10px; font-size: 13px; font-weight: 600; }
+      .ogu-detail-section p { margin: 0; }
+      .ogu-detail-panel {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 12px 14px;
+        border: 0.5px solid var(--dsw-alias-border-l1);
+        border-radius: 10px;
+        background: var(--dsw-alias-bg-base);
+      }
+      .ogu-fields { display: grid; grid-template-columns: minmax(95px, max-content) minmax(0, 1fr); gap: 7px 16px; margin: 0; }
+      .ogu-fields dt { color: var(--dsw-alias-label-secondary); }
+      .ogu-fields dd { margin: 0; color: var(--dsw-alias-label-primary); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+      .ogu-detail-note { color: var(--dsw-alias-label-secondary); font-size: 12px; }
+      .ogu-detail-warning { color: var(--dsw-alias-state-warn-primary); }
+      .ogu-invoices { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+      .ogu-invoice {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 10px 12px;
+        border: 0.5px solid var(--dsw-alias-border-l1);
+        border-radius: 9px;
+        background: var(--dsw-alias-bg-base);
+      }
+      .ogu-invoice-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+      .ogu-invoice-time { color: var(--dsw-alias-label-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
+      .ogu-invoice-amount { font-weight: 600; }
+      .ogu-invoice-links { display: flex; gap: 12px; font-size: 12px; }
+      .ogu-dialog-footer { border-top: 0.5px solid var(--dsw-alias-border-l1); }
+      .ogu-dialog-footer .ogu-link { font-size: 12px; }
     `
 
     /**
-     * Ask the Host route for a usage snapshot through the authenticated page channel.
+     * Ask a Host route through the authenticated page channel.
+     * @param route - relative Host route.
      * @param force - bypass the Host's short success cache.
      * @returns parsed response envelope.
      */
-    async function requestUsage(force) {
+    async function requestHost(route, force) {
       if (typeof globalThis.fetch !== 'function') {
         throw { code: 'transport', message: 'This page cannot reach the Harness Host.', details: {} }
       }
-      const relative = force ? `${USAGE_ROUTE}?refresh=1` : USAGE_ROUTE
+      const relative = force ? `${route}?refresh=1` : route
       const base = globalThis.document !== undefined && typeof globalThis.document.baseURI === 'string'
         ? globalThis.document.baseURI
         : globalThis.location !== undefined ? globalThis.location.href : undefined
@@ -305,14 +482,14 @@ window.__ModuleLoader__.load({
         })
       } catch (error) {
         if (controller.signal.aborted) {
-          throw { code: 'timeout', message: 'The usage request timed out.', details: {} }
+          throw { code: 'timeout', message: 'The request timed out.', details: {} }
         }
         throw error
       } finally {
         globalThis.clearTimeout(deadline)
       }
       if (!response.ok) {
-        throw { code: 'transport', message: `The usage route answered HTTP ${response.status}.`, details: { status: response.status } }
+        throw { code: 'transport', message: `The Host route answered HTTP ${response.status}.`, details: { status: response.status } }
       }
       return await response.json()
     }
@@ -327,11 +504,16 @@ window.__ModuleLoader__.load({
         meters: null,
         fetchedAt: null,
         credential: null,
+        details: null,
+        detailsStatus: 'idle',
+        detailsError: null,
+        detailsRefreshing: false,
         error: null,
         refreshing: false,
       }
       const listeners = new Set()
       let inflight = null
+      let detailsInflight = null
       let timer = null
 
       const emit = () => {
@@ -354,7 +536,7 @@ window.__ModuleLoader__.load({
         if (force) set({ refreshing: true })
         inflight = (async () => {
           try {
-            const result = await requestUsage(force === true)
+            const result = await requestHost(USAGE_ROUTE, force === true)
             if (result === null || typeof result !== 'object' || typeof result.ok !== 'boolean') {
               set({ status: 'error', refreshing: false, error: { code: 'transport', message: 'Malformed usage response.', details: {} } })
               return
@@ -379,6 +561,49 @@ window.__ModuleLoader__.load({
           }
         })()
         return inflight
+      }
+
+      // Billing details are requested only on demand; usage polling never waits for them.
+      const loadDetails = ({ force = false } = {}) => {
+        if (detailsInflight !== null) return force ? detailsInflight.then(() => loadDetails({ force: true })) : detailsInflight
+        if (state.details !== null) set({ detailsRefreshing: true })
+        else if (state.details === null) set({ detailsStatus: 'loading', detailsError: null })
+        detailsInflight = (async () => {
+          try {
+            const result = await requestHost(DETAILS_ROUTE, force === true)
+            if (result === null || typeof result !== 'object' || typeof result.ok !== 'boolean') {
+              set({
+                detailsStatus: 'error', detailsRefreshing: false,
+                detailsError: { code: 'transport', message: 'Malformed billing response.', details: {} },
+              })
+              return
+            }
+            if (!result.ok) {
+              set({ detailsStatus: 'error', detailsRefreshing: false, detailsError: normalizeError(result.error) })
+              return
+            }
+            const value = result.value !== null && typeof result.value === 'object' ? result.value : {}
+            set({
+              details: value,
+              detailsStatus: 'ready',
+              detailsError: null,
+              detailsRefreshing: false,
+            })
+          } catch (error) {
+            set({ detailsStatus: 'error', detailsRefreshing: false, detailsError: normalizeError(error) })
+          } finally {
+            detailsInflight = null
+          }
+        })()
+        return detailsInflight
+      }
+
+      const refreshAll = () => {
+        const usage = load({ force: true })
+        if (state.details !== null || state.detailsStatus !== 'idle') {
+          void loadDetails({ force: true })
+        }
+        return usage
       }
 
       // A rejected key or an inactive subscription cannot heal within a minute, so
@@ -419,6 +644,8 @@ window.__ModuleLoader__.load({
       return {
         source: { getSnapshot: () => state, subscribe },
         load,
+        loadDetails,
+        refreshAll,
       }
     }
 
@@ -562,12 +789,175 @@ window.__ModuleLoader__.load({
       },
       h('path', {
         d: 'M13.1 8a5.1 5.1 0 1 1-1.5-3.6',
-        fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6, 'stroke-linecap': 'round',
+        fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round',
       }),
       h('path', {
         d: 'M13.3 2.7v2.6h-2.6',
-        fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+        fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round',
       }))
+    }
+
+    function formatDetailTime(iso, locale) {
+      if (typeof iso !== 'string' || Number.isNaN(new Date(iso).getTime())) return '—'
+      try {
+        return new Intl.DateTimeFormat(locale, {
+          year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', timeZoneName: 'short',
+        }).format(new Date(iso))
+      } catch {
+        return new Date(iso).toLocaleString()
+      }
+    }
+
+    function formatMoney(amount, currency, locale) {
+      if (!Number.isFinite(amount) || typeof currency !== 'string' || !/^[a-z]{3}$/iu.test(currency)) return null
+      try {
+        return new Intl.NumberFormat(locale, { style: 'currency', currency: currency.toUpperCase() }).format(amount)
+      } catch {
+        return `${amount.toFixed(2)} ${currency.toUpperCase()}`
+      }
+    }
+
+    function paymentLabel(purpose, t) {
+      if (purpose === null || purpose === '') return t('paymentRecord')
+      if (/renew/iu.test(purpose)) return t('paymentRenewal')
+      if (/upgrade/iu.test(purpose)) return t('paymentUpgrade')
+      if (/auto.*(top|recharge)/iu.test(purpose)) return t('paymentAutoTopup')
+      if (/credit|top.?up/iu.test(purpose)) return t('paymentCredit')
+      if (/^go([-_](plus|teams))?$/iu.test(purpose)) return t('paymentGo')
+      return purpose.replace(/[-_]+/gu, ' ')
+    }
+
+    function detailsFieldError(reason, t) {
+      if (reason === 'no-key') return t('errorNoKey')
+      if (reason === 'denied' || reason === 'unauthorized') return t('detailsDenied')
+      if (reason === 'forbidden') return t('detailsForbidden')
+      if (reason === 'rate-limited') return t('detailsRateLimited')
+      if (reason === 'unsupported') return t('consoleOnly')
+      if (reason === 'timeout') return t('detailsTimeout')
+      if (reason === 'network') return t('detailsNetwork')
+      return t('detailsInvalid')
+    }
+
+    function detailsRequestError(error, t) {
+      if (error?.code === 'no-key') return t('errorNoKey')
+      if (error?.code === 'network') return t('detailsNetwork')
+      if (error?.code === 'timeout') return t('detailsTimeout')
+      if (error?.code === 'transport') return t('detailsFailed')
+      return t('detailsFailed')
+    }
+
+    function DetailsDialog({ t, state, onClose, locale }) {
+      const reference = React.useRef(null)
+      const closeButton = React.useRef(null)
+      const titleId = 'ogu-details-' + React.useId().replace(/:/gu, '')
+      React.useEffect(() => {
+        const dialog = reference.current
+        if (dialog === null) return undefined
+        if (typeof dialog.showModal === 'function') { if (!dialog.open) dialog.showModal() }
+        else dialog.setAttribute('open', '')
+        if (closeButton.current !== null && typeof closeButton.current.focus === 'function') closeButton.current.focus()
+        return () => {
+          if (dialog.open && typeof dialog.close === 'function') dialog.close()
+          else dialog.removeAttribute('open')
+        }
+      }, [])
+      const details = state.details
+      const loading = details === null && state.detailsError === null
+      const renewal = details?.renewal ?? null
+      const invoices = details?.invoices ?? null
+      const bothDenied = details !== null && renewal === null && invoices === null
+        && details.renewalError === 'denied' && details.invoicesError === 'denied'
+      const bothUnavailable = details !== null && renewal === null && invoices === null
+        && ['unsupported', 'no-key'].includes(details.renewalError) && ['unsupported', 'no-key'].includes(details.invoicesError)
+      const note = (text, warning = false) => h('p', {
+        className: warning ? 'ogu-detail-note ogu-detail-warning' : 'ogu-detail-note', role: warning ? 'alert' : undefined,
+      }, text)
+      const line = (label, value) => [h('dt', { key: label + '-label' }, label), h('dd', { key: label + '-value' }, value)]
+      const section = (title, ...children) => children.length === 0 ? null : h('section', { className: 'ogu-detail-section' },
+        h('h3', null, title), h('div', { className: 'ogu-detail-panel' }, ...children))
+      const date = (iso) => formatDetailTime(iso, locale)
+      const money = (value, currency) => value === null ? null : formatMoney(value, currency, locale) || String(value)
+      const docLink = (href, label, key = label) => typeof href === 'string' && href.startsWith('https://')
+        ? h('a', { key, className: 'ogu-link', href, target: '_blank', rel: 'noreferrer noopener' }, label)
+        : null
+      const halted = renewal?.renewalStopped === true
+      const renewalFields = renewal === null ? [] : [
+        ...(halted
+          ? [line(t('endsCancelled'), renewal.accessEndsAt ? date(renewal.accessEndsAt) : t('unknown'))]
+          : [line(t('renewalDate'), renewal.termAt ? date(renewal.termAt) : t('unknown'))]),
+        ...(!halted && renewal.accessEndsAt && renewal.accessEndsAt !== renewal.termAt
+          ? [line(t('endsCancelled'), date(renewal.accessEndsAt))] : []),
+        line(t('autoRenew'), renewal.autoRenew === true ? t('on') : renewal.autoRenew === false ? t('off') : t('unknown')),
+        ...(renewal.nextAmount !== null
+          ? [line(t('scheduledAmount'), money(renewal.nextAmount.amount, renewal.nextAmount.currency) || t('unknown'))]
+          : halted || renewal.blocked ? [] : [line(t('scheduledAmount'), t('amountNotReturned'))]),
+        ...(renewal.discount !== null
+          ? [line(t('discount'), money(renewal.discount.amount, renewal.discount.currency) || t('unknown'))] : []),
+        ...(renewal.method === 'credit'
+          ? [line(t('paymentMethod'), t('payingWithCredit'))]
+          : renewal.method !== null ? [line(t('paymentMethod'), renewal.method)] : []),
+        ...(renewal.blocked
+          ? [line(t('renewalStatus'), t('renewalBlocked'))]
+          : renewal.renewalPending === true ? [line(t('renewalStatus'), t('pendingCharge'))] : []),
+        ...(renewal.retryAt ? [line(t('retryAt'), date(renewal.retryAt))] : []),
+      ]
+      const invoiceLinks = (row) => [
+        docLink(row.invoiceUrl, t('pastInvoice'), 'hosted'),
+        docLink(row.pdfUrl, t('pastReceipt'), 'pdf'),
+      ].filter(Boolean)
+      const history = invoices === null
+        ? note(detailsFieldError(details?.invoicesError ?? 'failed', t), true)
+        : invoices.entries.length === 0
+          ? note(invoices.invoiceNumberOnlyCount > 0 ? t('invoicesRenderScope') : t('noInvoices'))
+          : h(React.Fragment, null,
+            h('ul', { className: 'ogu-invoices' }, ...invoices.entries.map((row, index) => {
+              const amount = money(row.amount, row.currency)
+              const links = invoiceLinks(row)
+              const timing = row.paidAt
+                ? `${t('paidAt')} · ${date(row.paidAt)}${row.status && row.status !== 'paid' ? ` · ${row.status}` : ''}`
+                : `${t('statusLabel')} · ${row.status || t('unknown')}`
+              return h('li', { className: 'ogu-invoice', key: row.id || `${row.invoiceNumber || 'entry'}-${row.paidAt || 'undated'}-${index}` },
+                h('div', { className: 'ogu-invoice-main' },
+                  h('span', { className: 'ogu-invoice-amount' }, `${paymentLabel(row.purpose, t)} · ${amount || t('noAmount')}`),
+                  h('span', { className: 'ogu-invoice-time' }, timing),
+                  row.invoiceNumber ? h('span', { className: 'ogu-detail-note' }, t('invoiceNumber', { number: row.invoiceNumber })) : null,
+                ),
+                links.length === 0 ? null : h('div', { className: 'ogu-invoice-links' }, ...links))
+            })),
+            invoices.truncated ? note(t('invoicesTruncated', { count: invoices.entries.length })) : null,
+            invoices.invoiceNumberOnlyCount > 0 && invoices.entries.length > 0 ? note(t('invoicesRenderScope')) : null)
+      return h('dialog', {
+        ref: reference,
+        className: 'ogu-dialog',
+        'aria-labelledby': titleId,
+        onCancel: (event) => { event.preventDefault(); onClose() },
+        onClick: (event) => { if (event.target === event.currentTarget) onClose() },
+      }, h('div', { className: 'ogu-dialog-shell', onClick: (event) => { event.stopPropagation() } },
+        h('div', { className: 'ogu-dialog-header' },
+          h('h2', { id: titleId, className: 'ogu-dialog-title' }, t('details')),
+          h('button', { ref: closeButton, type: 'button', className: 'ogu-icon', 'aria-label': t('closeDetails'), title: t('closeDetails'), onClick: onClose }, '×')),
+        h('div', { className: 'ogu-dialog-body' },
+          note(details === null
+            ? (loading ? t('loadingDetails') : t('detailsNote'))
+            : t('detailUpdated', { time: date(details.fetchedAt) })),
+          state.detailsRefreshing ? note(t('refreshingDetails')) : null,
+          state.detailsError !== null ? note(detailsRequestError(state.detailsError, t), true) : null,
+          details === null ? null : bothDenied ? note(t('detailsDenied'), true)
+            : bothUnavailable ? note(t('consoleOnly'), true)
+            : h(React.Fragment, null,
+              section(t('renewal'),
+                renewal === null
+                  ? note(detailsFieldError(details?.renewalError ?? 'failed', t), true)
+                  : h(React.Fragment, null,
+                    h('dl', { className: 'ogu-fields' }, ...renewalFields),
+                    note(t('amountHint')),
+                    note(t('renewalHint')))),
+              section(t('payments'), note(t('paymentsHint')), history)),
+        ),
+        h('div', { className: 'ogu-dialog-footer' },
+          docLink(BILLING_URL, t('openDetailsLink')),
+          h('button', { type: 'button', className: 'ogu-button', onClick: onClose }, t('closeDetails')),
+        )))
     }
 
     /**
@@ -575,7 +965,7 @@ window.__ModuleLoader__.load({
      * @param props - localized t, snapshot source, refresh callback.
      * @returns the strip.
      */
-    function UsageDock({ t, source, refresh, formatWhen }) {
+    function UsageDock({ t, source, refresh, formatWhen, loadDetails }) {
       const state = useUsage(source)
       const meters = meterList(t)
       const rows = state.meters === null
@@ -583,6 +973,11 @@ window.__ModuleLoader__.load({
         : meters.filter((meter) => state.meters[meter.key] !== null && typeof state.meters[meter.key] === 'object')
       const available = rows.length > 0
       const busy = state.refreshing
+      const [detailsOpen, setDetailsOpen] = React.useState(false)
+      const openDetails = () => { setDetailsOpen(true); loadDetails?.() }
+      const disclosure = detailsOpen && (available || state.status === 'error')
+        ? h(DetailsDialog, { t, state, locale: formatWhen.locale?.(), onClose: () => { setDetailsOpen(false) } })
+        : null
 
       const tooltip = available
         ? [t('dockTitle'), ...rows.map((meter) => {
@@ -616,11 +1011,12 @@ window.__ModuleLoader__.load({
           title: tooltip,
         },
         h('style', { key: 'ogu-styles' }, CSS),
-        h('span', { className: 'ogu-brand' }, t('dockLabel')),
+        h('button', { type: 'button', className: 'ogu-brand ogu-trigger', title: t('openDetails'), 'aria-haspopup': 'dialog', 'aria-expanded': disclosure !== null, onClick: openDetails }, t('dockLabel')),
         h('span', {
           className: state.status === 'error' ? 'ogu-message ogu-message-danger' : 'ogu-message',
           role: 'status',
         }, text === null ? t('errorUnknown') : text),
+        disclosure,
         failure === null || failure.consoleUrl === null
           ? null
           : h('a', {
@@ -639,6 +1035,10 @@ window.__ModuleLoader__.load({
         title: tooltip,
       },
       h('style', { key: 'ogu-styles' }, CSS),
+      h('button', {
+        type: 'button', className: 'ogu-trigger', title: t('openDetails'),
+        'aria-haspopup': 'dialog', 'aria-expanded': disclosure !== null, onClick: openDetails,
+      },
       h('span', { className: 'ogu-brand' }, t('dockLabel')),
       ...rows.map((meter) => {
         const data = state.meters[meter.key]
@@ -659,7 +1059,7 @@ window.__ModuleLoader__.load({
           h('span', { className: fillClass(tone), style: { width: `${data.percent}%` } })),
         h('span', { className: tone === 'danger' ? 'ogu-pct ogu-pct-danger' : 'ogu-pct' }, `${data.percent}%`),
         data.status === 'rate-limited' ? h('span', { className: 'ogu-pct ogu-pct-danger' }, '!') : null)
-      }),
+      })),
       // Stale numbers stay useful, but they must not look current.
       failure === null ? null : h('span', {
         className: 'ogu-stale',
@@ -667,7 +1067,8 @@ window.__ModuleLoader__.load({
         'aria-label': failure.reason,
         role: 'status',
       }, '!'),
-      button)
+      button,
+      disclosure)
     }
 
     /**
@@ -675,21 +1076,28 @@ window.__ModuleLoader__.load({
      * @param props - localized t, snapshot source, refresh callback.
      * @returns the settings section.
      */
-    function UsageSection({ t, source, refresh, formatWhen }) {
+    function UsageSection({ t, source, refresh, formatWhen, loadDetails }) {
       const state = useUsage(source)
+      const [detailsOpen, setDetailsOpen] = React.useState(false)
+      const openDetails = () => { setDetailsOpen(true); loadDetails?.() }
       const meters = meterList(t)
       const rows = state.meters === null
         ? []
         : meters.filter((meter) => state.meters[meter.key] !== null && typeof state.meters[meter.key] === 'object')
       const summary = state.status === 'error' ? errorSummary(state.error, t) : null
+      const showDetails = detailsOpen && (rows.length > 0 || summary !== null)
       const updated = state.fetchedAt === null ? null : formatWhen(state.fetchedAt)
       const origin = sourceLabel(state.credential, t)
       const busy = state.refreshing
 
       return h('section', { className: 'ogu-section' },
         h('style', { key: 'ogu-styles' }, CSS),
+        showDetails
+          ? h(DetailsDialog, { t, state, locale: formatWhen.locale?.(), onClose: () => { setDetailsOpen(false) } })
+          : null,
         h('h2', { className: 'ogu-title' }, t('nav')),
         h('p', { className: 'ogu-intro' }, t('intro')),
+        rows.length > 0 ? h('button', { type: 'button', className: 'ogu-button', 'aria-haspopup': 'dialog', 'aria-expanded': showDetails, onClick: openDetails }, t('openDetails')) : null,
         summary === null || rows.length === 0 ? null : h('p', { className: 'ogu-stale-note' }, t('staleHint')),
         summary === null ? null : h('div', { className: 'ogu-error', role: 'alert' },
           h('p', { className: 'ogu-error-title' }, t('errorTitle')),
@@ -775,8 +1183,9 @@ window.__ModuleLoader__.load({
         }
         const face = {
           source: store.source,
-          refresh: () => { void store.load({ force: true }) },
-          formatWhen: (iso) => formatTime(iso, activeLocale()),
+          refresh: () => { void store.refreshAll() },
+          loadDetails: () => { void store.loadDetails() },
+          formatWhen: Object.assign((iso) => formatTime(iso, activeLocale()), { locale: () => activeLocale() }),
         }
 
         ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
