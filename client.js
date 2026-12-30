@@ -82,6 +82,7 @@ window.__ModuleLoader__.load({
         expiresOn: 'Expires {date}',
         renewalNeedsAttention: 'Renewal needs attention',
         remainingPercent: '{percent}% left',
+        dockPercent: '{percent}%',
         windowResetsSoon: 'Resetting soon',
         windowResetsMinutes: 'Resets in {count} min',
         windowResetsHours: 'Resets in {count} hr',
@@ -156,6 +157,7 @@ window.__ModuleLoader__.load({
         expiresOn: '将于 {date} 到期',
         renewalNeedsAttention: '续费需要处理',
         remainingPercent: '剩余 {percent}%',
+        dockPercent: '{percent}%',
         windowResetsSoon: '即将重置',
         windowResetsMinutes: '{count} 分钟后重置',
         windowResetsHours: '{count} 小时后重置',
@@ -1349,6 +1351,7 @@ window.__ModuleLoader__.load({
         const tone = toneForRemaining(remaining)
         const reset = resetText(data, t)
         const percentText = t('remainingPercent', { percent: shownRemaining })
+        const dockPercentText = t('dockPercent', { percent: shownRemaining })
         const label = data.status === 'rate-limited'
           ? `${meter.name} ${percentText} ${t('limited')}`
           : `${meter.name} ${percentText}`
@@ -1363,7 +1366,7 @@ window.__ModuleLoader__.load({
         h('span', null, meter.short),
         h('span', { className: 'ogu-track' },
           h('span', { className: fillClass(tone), style: { width: `${remaining}%` } })),
-        h('span', { className: percentClass }, percentText),
+        h('span', { className: percentClass }, dockPercentText),
         data.status === 'rate-limited' ? h('span', { className: 'ogu-pct ogu-pct-danger' }, '!') : null)
       })),
       // Stale numbers stay useful, but they must not look current.
